@@ -1,6 +1,9 @@
 
 import { Receita, Ingrediente } from '../model/receita';
-import { listarReceitasComunidade } from './receitaUsuarioService';
+import {
+  listarReceitasComunidade,
+  listarReceitasUsuario,
+} from './receitaUsuarioService';
 
 const API_URL = 'http://192.168.1.50:3000';
 
@@ -143,21 +146,64 @@ export const buscarTodasReceitas = async (): Promise<Receita[]> => {
   return [...comunidadeSemDuplicatas, ...receitasCatalogo];
 };
 
+
 export const buscarReceitaPorId = async (
   id: string,
 ): Promise<Receita | null> => {
-  const resposta = await fetch(`${API_URL}/receitas/${id}`);
+  // 1. Primeiro procura no catálogo geral.
+  const resposta = await fetch(
+    `${API_URL}/receitas/${encodeURIComponent(id)}`,
+  );
 
-  if (resposta.status === 404) {
-    return null;
+  if (resposta.ok) {
+    return resposta.json();
   }
 
-  if (!resposta.ok) {
+  if (resposta.status !== 404) {
     throw new Error('Não foi possível carregar a receita.');
   }
 
-  return resposta.json();
+  // 2. Se não encontrar, procura nas receitas públicas da comunidade.
+  try {
+    const receitasComunidade =
+      (await listarReceitasComunidade()) as ReceitaUsuarioAPI[];
+
+    const receitaComunidade = receitasComunidade.find(
+      (receita) => String(receita.id) === String(id),
+    );
+
+    if (receitaComunidade) {
+      return converterReceitaUsuario(receitaComunidade);
+    }
+  } catch (error) {
+    console.log(
+      'Erro ao procurar receita na comunidade:',
+      error,
+    );
+  }
+
+  // 3. Por último, procura nas receitas do próprio usuário.
+  try {
+    const receitasUsuario =
+      (await listarReceitasUsuario()) as ReceitaUsuarioAPI[];
+
+    const receitaUsuario = receitasUsuario.find(
+      (receita) => String(receita.id) === String(id),
+    );
+
+    if (receitaUsuario) {
+      return converterReceitaUsuario(receitaUsuario);
+    }
+  } catch (error) {
+    console.log(
+      'Erro ao procurar receita do usuário:',
+      error,
+    );
+  }
+
+  return null;
 };
+
 
 export const buscarReceitasEmDestaque = async (): Promise<Receita[]> => {
   const resposta = await fetch(`${API_URL}/receitas/destaque`);

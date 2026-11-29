@@ -106,7 +106,7 @@ export default function DetalhesScreen({
     route?.params?.porcoesInicial || receitaRecebida?.porcoes || 2;
 
   const [porcoes, setPorcoes] = useState<number>(porcoesIniciais);
-  
+
   const [mostrarVideo, setMostrarVideo] = useState(false);
   const [mostrarNutricao, setMostrarNutricao] = useState(false);
   const [mostrarMidiaNutricao, setMostrarMidiaNutricao] = useState(false);
@@ -158,12 +158,24 @@ export default function DetalhesScreen({
     );
   }, [receita, restricoesUsuario]);
 
+
   const carregarReceita = async (): Promise<void> => {
     if (receitaRecebida && receitaRecebida.ingredientes) {
       setReceita(receitaRecebida);
       setPorcoes(
         route?.params?.porcoesInicial || receitaRecebida.porcoes || 2,
       );
+
+      // Registra a visualização mesmo quando a receita
+      // já chega preenchida pela navegação.
+      if (receitaRecebida.id && auth.currentUser) {
+        addHistoryItem(
+          auth.currentUser.uid,
+          String(receitaRecebida.id),
+          'VISUALIZADA',
+        );
+      }
+
       setIsLoading(false);
       return;
     }
@@ -191,7 +203,11 @@ export default function DetalhesScreen({
       setReceita(resultado);
 
       if (resultado.id && auth.currentUser) {
-        addHistoryItem(auth.currentUser.uid, String(resultado.id), 'VISUALIZADA');
+        addHistoryItem(
+          auth.currentUser.uid,
+          String(resultado.id),
+          'VISUALIZADA',
+        );
       }
 
       const porcaoSalva =
@@ -209,6 +225,7 @@ export default function DetalhesScreen({
       setIsLoading(false);
     }
   };
+
 
   const checkFavoritoStatus = async (): Promise<void> => {
     if (!receita?.id) return;
@@ -256,56 +273,56 @@ export default function DetalhesScreen({
     });
   };
 
-  
-const detectarDuracao = (passoItem: any): number | null => {
-  const texto =
-    typeof passoItem === 'string'
-      ? passoItem
-      : passoItem?.text || passoItem?.texto || '';
 
-  if (!texto || typeof texto !== 'string') {
-    return null;
-  }
+  const detectarDuracao = (passoItem: any): number | null => {
+    const texto =
+      typeof passoItem === 'string'
+        ? passoItem
+        : passoItem?.text || passoItem?.texto || '';
 
-  let textoNormalizado = texto.toLowerCase();
-
-  textoNormalizado = textoNormalizado.replace(
-    /(\d+)\s*h\s*(\d{1,2})(?!\d)/gi,
-    '$1 horas $2 minutos',
-  );
-
-  textoNormalizado = textoNormalizado.replace(
-    /meia[- ]hora/gi,
-    '30 minutos',
-  );
-
-  const regex =
-    /(\d+(?:[.,]\d+)?)\s*(horas?|hrs?|hr|h|minutos?|mins?|min|segundos?|segs?|seg|s)(?![a-z])/gi;
-
-  let totalSegundos = 0;
-  let encontrouDuracao = false;
-
-  let resultado: RegExpExecArray | null;
-
-  while ((resultado = regex.exec(textoNormalizado)) !== null) {
-    const valor = Number(resultado[1].replace(',', '.'));
-    const unidade = resultado[2].toLowerCase();
-
-    if (unidade.startsWith('h')) {
-      totalSegundos += valor * 3600;
-    } else if (unidade.startsWith('min')) {
-      totalSegundos += valor * 60;
-    } else {
-      totalSegundos += valor;
+    if (!texto || typeof texto !== 'string') {
+      return null;
     }
 
-    encontrouDuracao = true;
-  }
+    let textoNormalizado = texto.toLowerCase();
 
-  return encontrouDuracao && totalSegundos > 0
-    ? Math.round(totalSegundos)
-    : null;
-};
+    textoNormalizado = textoNormalizado.replace(
+      /(\d+)\s*h\s*(\d{1,2})(?!\d)/gi,
+      '$1 horas $2 minutos',
+    );
+
+    textoNormalizado = textoNormalizado.replace(
+      /meia[- ]hora/gi,
+      '30 minutos',
+    );
+
+    const regex =
+      /(\d+(?:[.,]\d+)?)\s*(horas?|hrs?|hr|h|minutos?|mins?|min|segundos?|segs?|seg|s)(?![a-z])/gi;
+
+    let totalSegundos = 0;
+    let encontrouDuracao = false;
+
+    let resultado: RegExpExecArray | null;
+
+    while ((resultado = regex.exec(textoNormalizado)) !== null) {
+      const valor = Number(resultado[1].replace(',', '.'));
+      const unidade = resultado[2].toLowerCase();
+
+      if (unidade.startsWith('h')) {
+        totalSegundos += valor * 3600;
+      } else if (unidade.startsWith('min')) {
+        totalSegundos += valor * 60;
+      } else {
+        totalSegundos += valor;
+      }
+
+      encontrouDuracao = true;
+    }
+
+    return encontrouDuracao && totalSegundos > 0
+      ? Math.round(totalSegundos)
+      : null;
+  };
 
 
   const iniciarTimerDaEtapa = (
@@ -549,7 +566,7 @@ const detectarDuracao = (passoItem: any): number | null => {
         {mostrarMidiaNutricao && (
           <View style={styles.contentSection}>
             <RecipeVideoPlayer videoUrl={(receita as any).videoUrl} />
-            
+
             <RecipeNutritionCard
               nutrition={{
                 calories: (receita as any).calorias || 'N/D',
