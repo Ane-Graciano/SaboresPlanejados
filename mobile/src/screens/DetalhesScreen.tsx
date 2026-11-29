@@ -8,6 +8,9 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Alert,
+  Modal,
+  TextInput,
 } from 'react-native';
 import {
   SafeAreaView,
@@ -29,6 +32,13 @@ import { usePlanner } from '../context/PlannerContext';
 import { useShoppingList } from '../context/ShoppingListContext';
 import { usePantry } from '../context/PantryContext';
 import { useTimer } from '../context/TimerContext';
+import {
+  agendarLembretePreparacao,
+  cancelarLembrete,
+  editarLembretePreparacao,
+  listarLembretes,
+  type LembreteAgendado,
+} from '../services/notificationService';
 
 import {
   getFavoritos,
@@ -102,6 +112,13 @@ export default function DetalhesScreen({
   const [isFavorito, setIsFavorito] = useState<boolean>(false);
   const [restricoesUsuario, setRestricoesUsuario] = useState<string[]>([]);
 
+  const [mostrarModalLembrete, setMostrarModalLembrete] = useState(false);
+  const [dataLembrete, setDataLembrete] = useState('');
+  const [horaLembrete, setHoraLembrete] = useState('');
+  const [lembreteAtual, setLembreteAtual] =
+    useState<LembreteAgendado | null>(null);
+  const [salvandoLembrete, setSalvandoLembrete] = useState(false);
+
   const porcoesIniciais =
     route?.params?.porcoesInicial || receitaRecebida?.porcoes || 2;
 
@@ -146,6 +163,36 @@ export default function DetalhesScreen({
       ativo = false;
     };
   }, []);
+
+  useEffect(() => {
+    let ativo = true;
+
+    const carregarLembrete = async () => {
+      if (!receita?.id) return;
+
+      try {
+        const lembretes = await listarLembretes();
+
+        const encontrado = lembretes.find(
+          (item) =>
+            item.tipo === 'preparo' &&
+            String(item.receitaId) === String(receita.id),
+        );
+
+        if (ativo) {
+          setLembreteAtual(encontrado || null);
+        }
+      } catch (error) {
+        console.error('Erro ao carregar lembrete da receita:', error);
+      }
+    };
+
+    carregarLembrete();
+
+    return () => {
+      ativo = false;
+    };
+  }, [receita?.id]);
 
   const ingredientesIncompativeis = useMemo(() => {
     if (!receita || restricoesUsuario.length === 0) {
@@ -335,6 +382,158 @@ export default function DetalhesScreen({
       receita?.id,
       index,
     );
+  };
+
+  const formatarData = (data: Date): string => {
+    const dia = String(data.getDate()).padStart(2, '0');
+    const mes = String(data.getMonth() + 1).padStart(2, '0');
+    const ano = data.getFullYear();
+
+    return `${dia}/${mes}/${ano}`;
+  };
+
+  const abrirModalLembrete = (): void => {
+    if (lembreteAtual?.dataHora) {
+      const data = new Date(lembreteAtual.dataHora);
+
+      setDataLembrete(formatarData(data));
+      setHoraLembrete(
+        `${String(data.getHours()).padStart(2, '0')}:${String(
+          data.getMinutes(),
+        ).padStart(2, '0')}`,
+      );
+    } else {
+      const agora = new Date();
+
+      setDataLembrete(formatarData(agora));
+      setHoraLembrete(
+        `${String(agora.getHours()).padStart(2, '0')}:${String(
+          agora.getMinutes(),
+        ).padStart(2, '0')}`,
+      );
+    }
+
+    setMostrarModalLembrete(true);
+  };
+
+  const salvarLembrete = async (): Promise<void> => {
+    if (!receita?.id) return;
+
+    const dataMatch = dataLembrete.match(
+      /^(\d{2})\/(\d{2})\/(\d{4})$/,
+    );
+
+    const horaMatch = horaLembrete.match(
+      /^(\d{2}):(\d{2})$/,
+    );
+
+    if (!dataMatch || !horaMatch) {
+      Alert.alert(
+        'Data ou horário inválido',
+        'Informe a data no formato DD/MM/AAAA e o horário no formato HH:MM.',
+      );
+      return;
+    }
+
+    const [, dia, mes, ano] = dataMatch;
+    const [, hora, minuto] = horaMatch;
+
+    const data = new Date(
+      Number(ano),
+      Number(mes) - 1,
+      Number(dia),
+      Number(hora),
+      Number(minuto),
+      0,
+      0,
+    );
+
+    if (
+      data.getDate() !== Number(dia) ||
+      data.getMonth() !== Number(mes) - 1 ||
+      data.getFullYear() !== Number(ano) ||
+      Number(hora) > 23 ||
+      Number(minuto) > 59
+    ) {
+      Alert.alert('Data ou horário inválido', 'Confira os valores informados.');
+      return;
+    }
+
+    if (data.getTime() <= Date.now()) {
+      Alert.alert(
+        'Horário inválido',
+        'Escolha uma data e horário futuros.',
+      );
+      return;
+    }
+
+    try {
+      setSalvandoLembrete(true);
+
+      if (lembreteAtual) {
+        await editarLembretePreparacao(lembreteAtual.id, {
+          receitaId: String(receita.id),
+          nomeReceita: receita.titulo,
+          dataHora: data,
+        });
+      } else {
+        await agendarLembretePreparacao({
+          receitaId: String(receita.id),
+          nomeReceita: receita.titulo,
+          dataHora: data,
+        });
+      }
+
+      const lembretes = await listarLembretes();
+
+      const atualizado = lembretes.find(
+        (item) =>
+          item.tipo === 'preparo' &&
+          String(item.receitaId) === String(receita.id),
+      );
+
+      setLembreteAtual(atualizado || null);
+      setMostrarModalLembrete(false);
+
+      Alert.alert(
+        'Lembrete agendado!',
+        `Você receberá uma notificação para preparar ${receita.titulo} em ${formatarData(data)} às ${horaLembrete}.`,
+      );
+    } catch (error) {
+      console.error('Erro ao agendar lembrete:', error);
+
+      Alert.alert(
+        'Não foi possível agendar',
+        error instanceof Error
+          ? error.message
+          : 'Ocorreu um erro ao criar o lembrete.',
+      );
+    } finally {
+      setSalvandoLembrete(false);
+    }
+  };
+
+  const removerLembrete = async (): Promise<void> => {
+    if (!lembreteAtual) return;
+
+    try {
+      await cancelarLembrete(lembreteAtual.id);
+
+      setLembreteAtual(null);
+      setMostrarModalLembrete(false);
+
+      Alert.alert(
+        'Lembrete cancelado',
+        'O lembrete desta receita foi removido.',
+      );
+    } catch (error) {
+      console.error('Erro ao cancelar lembrete:', error);
+
+      Alert.alert(
+        'Erro',
+        'Não foi possível cancelar o lembrete.',
+      );
+    }
   };
 
   const iniciarModoPreparo = (): void => {
@@ -561,6 +760,54 @@ export default function DetalhesScreen({
               {receita.descricao}
             </Text>
           )}
+
+          <TouchableOpacity
+            style={[
+              styles.lembreteButton,
+              {
+                backgroundColor: cores.fundoDestaque,
+                borderColor: cores.borda,
+              },
+            ]}
+            activeOpacity={0.8}
+            onPress={abrirModalLembrete}
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={20}
+              color={cores.destaque}
+            />
+
+            <View style={styles.lembreteButtonContent}>
+              <Text
+                style={[
+                  styles.lembreteButtonTitle,
+                  { color: cores.destaque },
+                ]}
+              >
+                {lembreteAtual
+                  ? 'Editar lembrete de preparo'
+                  : 'Lembrar-me de preparar'}
+              </Text>
+
+              <Text
+                style={[
+                  styles.lembreteButtonSubtitle,
+                  { color: cores.textoSecundario },
+                ]}
+              >
+                {lembreteAtual?.dataHora
+                  ? `Agendado para ${formatarData(new Date(lembreteAtual.dataHora))}`
+                  : 'Receba uma notificação no horário escolhido'}
+              </Text>
+            </View>
+
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={cores.destaque}
+            />
+          </TouchableOpacity>
         </View>
 
         {mostrarMidiaNutricao && (
@@ -974,6 +1221,138 @@ export default function DetalhesScreen({
           </Text>
         </TouchableOpacity>
       </View>
+      <Modal
+        visible={mostrarModalLembrete}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMostrarModalLembrete(false)}
+      >
+        <View style={styles.lembreteModalOverlay}>
+          <View
+            style={[
+              styles.lembreteModalContent,
+              { backgroundColor: cores.superficie },
+            ]}
+          >
+            <View style={styles.lembreteModalHeader}>
+              <Text
+                style={[
+                  styles.lembreteModalTitle,
+                  { color: cores.texto },
+                ]}
+              >
+                Lembrar-me de preparar
+              </Text>
+
+              <TouchableOpacity
+                onPress={() => setMostrarModalLembrete(false)}
+              >
+                <Ionicons
+                  name="close"
+                  size={24}
+                  color={cores.textoSecundario}
+                />
+              </TouchableOpacity>
+            </View>
+
+            <Text
+              style={[
+                styles.lembreteModalDescription,
+                { color: cores.textoSecundario },
+              ]}
+            >
+              Escolha quando deseja receber um lembrete para preparar:
+            </Text>
+
+            <Text
+              style={[
+                styles.lembreteInputLabel,
+                { color: cores.texto },
+              ]}
+            >
+              Data
+            </Text>
+
+            <TextInput
+              style={[
+                styles.lembreteInput,
+                {
+                  color: cores.texto,
+                  borderColor: cores.borda,
+                  backgroundColor: cores.fundo,
+                },
+              ]}
+              value={dataLembrete}
+              onChangeText={setDataLembrete}
+              placeholder="DD/MM/AAAA"
+              placeholderTextColor={cores.textoSuave}
+              keyboardType="numeric"
+              maxLength={10}
+            />
+
+            <Text
+              style={[
+                styles.lembreteInputLabel,
+                { color: cores.texto },
+              ]}
+            >
+              Horário
+            </Text>
+
+            <TextInput
+              style={[
+                styles.lembreteInput,
+                {
+                  color: cores.texto,
+                  borderColor: cores.borda,
+                  backgroundColor: cores.fundo,
+                },
+              ]}
+              value={horaLembrete}
+              onChangeText={setHoraLembrete}
+              placeholder="HH:MM"
+              placeholderTextColor={cores.textoSuave}
+              keyboardType="numeric"
+              maxLength={5}
+            />
+
+            <TouchableOpacity
+              style={styles.lembreteSalvarButton}
+              activeOpacity={0.85}
+              disabled={salvandoLembrete}
+              onPress={salvarLembrete}
+            >
+              {salvandoLembrete ? (
+                <ActivityIndicator color="#FAF6F0" />
+              ) : (
+                <>
+                  <Ionicons
+                    name="notifications-outline"
+                    size={18}
+                    color="#FAF6F0"
+                  />
+
+                  <Text style={styles.lembreteSalvarButtonText}>
+                    {lembreteAtual ? 'Salvar alterações' : 'Agendar lembrete'}
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+
+            {lembreteAtual && (
+              <TouchableOpacity
+                style={styles.lembreteCancelarButton}
+                onPress={removerLembrete}
+                disabled={salvandoLembrete}
+              >
+                <Text style={styles.lembreteCancelarButtonText}>
+                  Cancelar lembrete
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1284,5 +1663,105 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: 'bold',
     color: '#FAF6F0',
+  },
+  lembreteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginTop: 18,
+  },
+
+  lembreteButtonContent: {
+    flex: 1,
+  },
+
+  lembreteButtonTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  lembreteButtonSubtitle: {
+    fontSize: 12,
+    marginTop: 4,
+  },
+
+  lembreteModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+
+  lembreteModalContent: {
+    width: '100%',
+    maxWidth: 420,
+    borderRadius: 20,
+    padding: 22,
+  },
+
+  lembreteModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+
+  lembreteModalTitle: {
+    fontSize: 19,
+    fontWeight: '700',
+  },
+
+  lembreteModalDescription: {
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 12,
+    marginBottom: 18,
+  },
+
+  lembreteInputLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 7,
+  },
+
+  lembreteInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    marginBottom: 16,
+  },
+
+  lembreteSalvarButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#2E4A2E',
+    borderRadius: 13,
+    paddingVertical: 14,
+    marginTop: 4,
+  },
+
+  lembreteSalvarButtonText: {
+    color: '#FAF6F0',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  lembreteCancelarButton: {
+    alignItems: 'center',
+    paddingVertical: 13,
+    marginTop: 6,
+  },
+
+  lembreteCancelarButtonText: {
+    color: '#C46B3E',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

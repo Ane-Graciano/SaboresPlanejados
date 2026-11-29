@@ -19,6 +19,7 @@ import LogoutModal from '../components/LogoutModal';
 
 import { getFavoritos } from '../utils/storage';
 import { usePlanner } from '../context/PlannerContext';
+import MeusLembretes from '../components/MeusLembretes';
 
 import {
   auth,
@@ -248,6 +249,8 @@ export default function PerfilScreen({
           isDark={isDark}
           toggleTheme={toggleTheme}
         />
+
+        <MeusLembretes />
       </ScrollView>
 
       <Modal

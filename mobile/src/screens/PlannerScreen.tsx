@@ -1,6 +1,6 @@
 
-import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, } from 'react';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Alert, Modal, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 
@@ -18,6 +18,12 @@ import {
   checkRestrictions,
   IngredienteIncompativel,
 } from '../utils/restrictionUtils';
+import {
+  agendarLembreteSemanal,
+  desativarLembreteSemanal,
+  listarLembretes,
+  type LembreteAgendado,
+} from '../services/notificationService';
 
 const todosOsDiasCompletos = [
   "Segunda",
@@ -42,7 +48,25 @@ const rotulosRefeicoes: {
 export default function PlannerScreen({ navigation }: any) {
   const [isDark, setIsDark] = useState(false);
 
-  // Restrições alimentares cadastradas pelo usuário.
+  const [lembreteSemanal, setLembreteSemanal] =
+    useState<LembreteAgendado | null>(null);
+
+  const [mostrarModalLembrete, setMostrarModalLembrete] =
+    useState(false);
+
+  const [diaLembrete, setDiaLembrete] = useState(2);
+  const [horaLembrete, setHoraLembrete] = useState('09:00');
+  const [salvandoLembrete, setSalvandoLembrete] = useState(false);
+
+  const diasSemanaLembrete = [
+    { valor: 1, nome: 'Domingo' },
+    { valor: 2, nome: 'Segunda-feira' },
+    { valor: 3, nome: 'Terça-feira' },
+    { valor: 4, nome: 'Quarta-feira' },
+    { valor: 5, nome: 'Quinta-feira' },
+    { valor: 6, nome: 'Sexta-feira' },
+    { valor: 7, nome: 'Sábado' },
+  ];
   const [restricoesUsuario, setRestricoesUsuario] = useState<string[]>([]);
 
   // Incompatibilidades identificadas, organizadas pelo ID da receita.
@@ -97,6 +121,42 @@ export default function PlannerScreen({ navigation }: any) {
       ativo = false;
     };
   }, []);
+
+  useEffect(() => {
+  let ativo = true;
+
+  const carregarLembreteSemanal = async () => {
+    try {
+      const lembretes = await listarLembretes();
+
+      const encontrado = lembretes.find(
+        (item) => item.tipo === 'planejamento',
+      );
+
+      if (!ativo) return;
+
+      setLembreteSemanal(encontrado || null);
+
+      if (encontrado) {
+        setDiaLembrete(encontrado.diaSemana || 2);
+
+        setHoraLembrete(
+          `${String(encontrado.hora ?? 9).padStart(2, '0')}:${String(
+            encontrado.minuto ?? 0,
+          ).padStart(2, '0')}`,
+        );
+      }
+    } catch (error) {
+      console.error('Erro ao carregar lembrete semanal:', error);
+    }
+  };
+
+  carregarLembreteSemanal();
+
+  return () => {
+    ativo = false;
+  };
+}, []);
 
   // Consulta as receitas planejadas e verifica seus ingredientes.
   useEffect(() => {
@@ -247,6 +307,105 @@ export default function PlannerScreen({ navigation }: any) {
     ),
   ];
 
+  const abrirConfiguracaoLembrete = (): void => {
+  if (lembreteSemanal) {
+    setDiaLembrete(lembreteSemanal.diaSemana || 2);
+
+    setHoraLembrete(
+      `${String(lembreteSemanal.hora ?? 9).padStart(2, '0')}:${String(
+        lembreteSemanal.minuto ?? 0,
+      ).padStart(2, '0')}`,
+    );
+  }
+
+  setMostrarModalLembrete(true);
+};
+
+const salvarConfiguracaoLembrete = async (): Promise<void> => {
+  const correspondencia = horaLembrete.match(/^(\d{2}):(\d{2})$/);
+
+  if (!correspondencia) {
+    Alert.alert(
+      'Horário inválido',
+      'Informe o horário no formato HH:MM.',
+    );
+    return;
+  }
+
+  const hora = Number(correspondencia[1]);
+  const minuto = Number(correspondencia[2]);
+
+  if (hora > 23 || minuto > 59) {
+    Alert.alert(
+      'Horário inválido',
+      'Informe uma hora entre 00:00 e 23:59.',
+    );
+    return;
+  }
+
+  try {
+    setSalvandoLembrete(true);
+
+    await agendarLembreteSemanal({
+      diaSemana: diaLembrete,
+      hora,
+      minuto,
+    });
+
+    const lembretes = await listarLembretes();
+
+    const atualizado = lembretes.find(
+      (item) => item.tipo === 'planejamento',
+    );
+
+    setLembreteSemanal(atualizado || null);
+    setMostrarModalLembrete(false);
+
+    Alert.alert(
+      'Lembrete ativado!',
+      `Você receberá um lembrete toda ${diasSemanaLembrete.find(
+        (dia) => dia.valor === diaLembrete,
+      )?.nome} às ${horaLembrete}.`,
+    );
+  } catch (error) {
+    console.error('Erro ao salvar lembrete semanal:', error);
+
+    Alert.alert(
+      'Não foi possível ativar',
+      error instanceof Error
+        ? error.message
+        : 'Ocorreu um erro ao configurar o lembrete.',
+    );
+  } finally {
+    setSalvandoLembrete(false);
+  }
+};
+
+const removerConfiguracaoLembrete = async (): Promise<void> => {
+  try {
+    setSalvandoLembrete(true);
+
+    await desativarLembreteSemanal();
+
+    setLembreteSemanal(null);
+    setMostrarModalLembrete(false);
+
+    Alert.alert(
+      'Lembrete desativado',
+      'Você não receberá mais lembretes semanais de planejamento.',
+    );
+  } catch (error) {
+    console.error('Erro ao desativar lembrete:', error);
+
+    Alert.alert(
+      'Erro',
+      'Não foi possível desativar o lembrete.',
+    );
+  } finally {
+    setSalvandoLembrete(false);
+  }
+};
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeBg }]}>
       <ScrollView
@@ -296,6 +455,65 @@ export default function PlannerScreen({ navigation }: any) {
             </TouchableOpacity>
           </View>
         </View>
+
+        <TouchableOpacity
+  style={[
+    styles.cartaoLembrete,
+    {
+      backgroundColor: cardBg,
+      borderColor: themeBorder,
+    },
+  ]}
+  activeOpacity={0.8}
+  onPress={abrirConfiguracaoLembrete}
+>
+  <View style={styles.iconeLembrete}>
+    <Feather
+      name="bell"
+      size={20}
+      color="#2E6A45"
+    />
+  </View>
+
+  <View style={styles.conteudoLembrete}>
+    <Text style={[styles.tituloLembrete, { color: themeText }]}>
+      Lembrete semanal
+    </Text>
+
+    <Text style={[styles.descricaoLembrete, { color: themeMuted }]}>
+      {lembreteSemanal
+        ? `Ativo: ${diasSemanaLembrete.find(
+            (dia) => dia.valor === lembreteSemanal.diaSemana,
+          )?.nome || 'Dia configurado'} às ${String(
+            lembreteSemanal.hora ?? 9,
+          ).padStart(2, '0')}:${String(
+            lembreteSemanal.minuto ?? 0,
+          ).padStart(2, '0')}`
+        : 'Receba um aviso para organizar suas refeições'}
+    </Text>
+  </View>
+
+  <View
+    style={[
+      styles.statusLembrete,
+      {
+        backgroundColor: lembreteSemanal ? '#DCEBDD' : themeBorder,
+      },
+    ]}
+  >
+    <Text
+      style={{
+        color: lembreteSemanal ? '#285D39' : themeMuted,
+        fontSize: 10,
+        fontWeight: '700',
+      }}
+    >
+      {lembreteSemanal ? 'ATIVO' : 'OFF'}
+    </Text>
+  </View>
+
+  <Feather name="chevron-right" size={18} color={themeMuted} />
+</TouchableOpacity>
 
         <View style={styles.seletorIntervalo}>
           <Text style={[styles.rotuloIntervalo, { color: themeMuted }]}>
@@ -462,6 +680,115 @@ export default function PlannerScreen({ navigation }: any) {
         )}
 
       </ScrollView>
+      <Modal
+  visible={mostrarModalLembrete}
+  transparent
+  animationType="fade"
+  onRequestClose={() => setMostrarModalLembrete(false)}
+>
+  <View style={styles.overlayLembrete}>
+    <View
+      style={[
+        styles.modalLembrete,
+        { backgroundColor: themeBg },
+      ]}
+    >
+      <View style={styles.cabecalhoModalLembrete}>
+        <Text style={[styles.tituloModalLembrete, { color: themeText }]}>
+          Lembrete semanal
+        </Text>
+
+        <TouchableOpacity
+          onPress={() => setMostrarModalLembrete(false)}
+        >
+          <Feather name="x" size={22} color={themeMuted} />
+        </TouchableOpacity>
+      </View>
+
+      <Text style={[styles.textoModalLembrete, { color: themeMuted }]}>
+        Escolha quando deseja ser lembrado de planejar suas refeições.
+      </Text>
+
+      <Text style={[styles.rotuloModalLembrete, { color: themeText }]}>
+        Dia da semana
+      </Text>
+
+      <View style={styles.listaDiasLembrete}>
+        {diasSemanaLembrete.map((dia) => (
+          <TouchableOpacity
+            key={dia.valor}
+            style={[
+              styles.opcaoDiaLembrete,
+              {
+                backgroundColor:
+                  diaLembrete === dia.valor ? '#2E4A2E' : cardBg,
+                borderColor:
+                  diaLembrete === dia.valor ? '#2E4A2E' : themeBorder,
+              },
+            ]}
+            onPress={() => setDiaLembrete(dia.valor)}
+          >
+            <Text
+              style={{
+                color: diaLembrete === dia.valor ? '#FAF6F0' : themeText,
+                fontSize: 13,
+                fontWeight: '600',
+              }}
+            >
+              {dia.nome}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <Text style={[styles.rotuloModalLembrete, { color: themeText }]}>
+        Horário
+      </Text>
+
+      <TextInput
+        style={[
+          styles.inputHoraLembrete,
+          {
+            color: themeText,
+            borderColor: themeBorder,
+            backgroundColor: cardBg,
+          },
+        ]}
+        value={horaLembrete}
+        onChangeText={setHoraLembrete}
+        placeholder="09:00"
+        placeholderTextColor={themeMuted}
+        keyboardType="numeric"
+        maxLength={5}
+      />
+
+      <TouchableOpacity
+        style={[
+          styles.botaoSalvarLembrete,
+          { opacity: salvandoLembrete ? 0.6 : 1 },
+        ]}
+        onPress={salvarConfiguracaoLembrete}
+        disabled={salvandoLembrete}
+      >
+        <Text style={styles.textoBotaoSalvarLembrete}>
+          {salvandoLembrete ? 'Salvando...' : 'Salvar lembrete'}
+        </Text>
+      </TouchableOpacity>
+
+      {lembreteSemanal && (
+        <TouchableOpacity
+          style={styles.botaoDesativarLembrete}
+          onPress={removerConfiguracaoLembrete}
+          disabled={salvandoLembrete}
+        >
+          <Text style={styles.textoBotaoDesativarLembrete}>
+            Desativar lembrete
+          </Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  </View>
+</Modal>
     </SafeAreaView>
   );
 }
@@ -565,4 +892,126 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600'
   },
+  cartaoLembrete: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  padding: 14,
+  borderRadius: 16,
+  borderWidth: 1,
+  marginTop: 18,
+  marginBottom: 8,
+  gap: 10,
+},
+
+iconeLembrete: {
+  width: 40,
+  height: 40,
+  borderRadius: 12,
+  backgroundColor: '#E3EDE4',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+
+conteudoLembrete: {
+  flex: 1,
+},
+
+tituloLembrete: {
+  fontSize: 14,
+  fontWeight: '700',
+},
+
+descricaoLembrete: {
+  fontSize: 11,
+  marginTop: 4,
+},
+
+statusLembrete: {
+  paddingHorizontal: 8,
+  paddingVertical: 5,
+  borderRadius: 8,
+},
+
+overlayLembrete: {
+  flex: 1,
+  backgroundColor: 'rgba(0,0,0,0.55)',
+  justifyContent: 'center',
+  padding: 22,
+},
+
+modalLembrete: {
+  borderRadius: 20,
+  padding: 20,
+  maxHeight: '85%',
+},
+
+cabecalhoModalLembrete: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+},
+
+tituloModalLembrete: {
+  fontSize: 19,
+  fontWeight: '700',
+},
+
+textoModalLembrete: {
+  fontSize: 13,
+  lineHeight: 19,
+  marginTop: 10,
+  marginBottom: 18,
+},
+
+rotuloModalLembrete: {
+  fontSize: 13,
+  fontWeight: '700',
+  marginBottom: 10,
+  marginTop: 8,
+},
+
+listaDiasLembrete: {
+  gap: 7,
+  marginBottom: 12,
+},
+
+opcaoDiaLembrete: {
+  paddingVertical: 10,
+  paddingHorizontal: 13,
+  borderRadius: 10,
+  borderWidth: 1,
+},
+
+inputHoraLembrete: {
+  borderWidth: 1,
+  borderRadius: 12,
+  paddingHorizontal: 14,
+  paddingVertical: 12,
+  fontSize: 16,
+  marginBottom: 18,
+},
+
+botaoSalvarLembrete: {
+  backgroundColor: '#2E4A2E',
+  borderRadius: 13,
+  paddingVertical: 14,
+  alignItems: 'center',
+},
+
+textoBotaoSalvarLembrete: {
+  color: '#FAF6F0',
+  fontSize: 14,
+  fontWeight: '700',
+},
+
+botaoDesativarLembrete: {
+  paddingVertical: 13,
+  alignItems: 'center',
+},
+
+textoBotaoDesativarLembrete: {
+  color: '#C46B3E',
+  fontSize: 13,
+  fontWeight: '700',
+},
 });

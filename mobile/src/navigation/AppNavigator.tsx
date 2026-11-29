@@ -1,6 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import * as Notifications from 'expo-notifications';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../services/authService';
 
@@ -21,10 +26,16 @@ import MinhasReceitasScreen from '../screens/MinhasReceitasScreen';
 import ColecoesScreen from '../screens/ColecoesScreen';
 
 const Stack = createNativeStackNavigator();
+const navigationRef = createNavigationContainerRef<any>();
 
 interface AppNavigatorProps {
   theme: 'light' | 'dark';
   toggleTheme?: () => void;
+}
+
+interface NotificationData {
+  type?: string;
+  receitaId?: string;
 }
 
 export default function AppNavigator({
@@ -34,8 +45,47 @@ export default function AppNavigator({
   const [initializing, setInitializing] = useState(true);
   const [user, setUser] = useState<any>(null);
 
+  const userRef = useRef<any>(null);
+  const receitaPendenteRef = useRef<string | null>(null);
+  const ultimaNotificacaoRef = useRef<string | null>(null);
+
+  const abrirReceitaPendente = () => {
+    const receitaId = receitaPendenteRef.current;
+
+    if (!receitaId || !userRef.current || !navigationRef.isReady()) {
+      return;
+    }
+
+    navigationRef.navigate('Detalhes', { receitaId });
+
+    receitaPendenteRef.current = null;
+  };
+
+  const processarNotificacao = (
+    response: Notifications.NotificationResponse,
+  ) => {
+    const identificador = response.notification.request.identifier;
+
+    if (ultimaNotificacaoRef.current === identificador) {
+      return;
+    }
+
+    ultimaNotificacaoRef.current = identificador;
+
+    const data = response.notification.request.content
+      .data as NotificationData;
+
+    if (data.type !== 'recipe-preparation' || !data.receitaId) {
+      return;
+    }
+
+    receitaPendenteRef.current = data.receitaId;
+    abrirReceitaPendente();
+  };
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      userRef.current = currentUser;
       setUser(currentUser);
       setInitializing(false);
     });
@@ -43,12 +93,36 @@ export default function AppNavigator({
     return unsubscribe;
   }, []);
 
+  useEffect(() => {
+    const subscription =
+      Notifications.addNotificationResponseReceivedListener(
+        processarNotificacao,
+      );
+
+    Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (response) {
+        processarNotificacao(response);
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    abrirReceitaPendente();
+  }, [user]);
+
   if (initializing) {
     return null;
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer
+      ref={navigationRef}
+      onReady={abrirReceitaPendente}
+    >
       <Stack.Navigator
         screenOptions={{
           headerShown: false,
@@ -149,9 +223,11 @@ export default function AppNavigator({
             <Stack.Screen name="CreateRecipe" options={{ headerShown: false }}>
               {(props) => <CreateRecipeScreen {...props} tema={theme} />}
             </Stack.Screen>
+
             <Stack.Screen name="MinhasReceitas">
               {(props) => <MinhasReceitasScreen {...props} tema={theme} />}
             </Stack.Screen>
+
             <Stack.Screen name="Colecoes">
               {(props) => (
                 <ColecoesScreen
