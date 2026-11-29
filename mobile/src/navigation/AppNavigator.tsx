@@ -16,6 +16,9 @@ import PlannerScreen from '../screens/PlannerScreen';
 import TimerScreen from '../screens/TimerScreen';
 import PreferenciasAlimentaresScreen from '../screens/PreferenciasAlimentaresScreen';
 import HistoricoScreen from '../screens/HistoricoScreen';
+import CreateRecipeScreen from '../screens/CreateRecipeScreen';
+import MinhasReceitasScreen from '../screens/MinhasReceitasScreen';
+import ColecoesScreen from '../screens/ColecoesScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -139,6 +142,21 @@ export default function AppNavigator({
                 <HistoricoScreen
                   {...props}
                   theme={theme}
+                />
+              )}
+            </Stack.Screen>
+
+            <Stack.Screen name="CreateRecipe" options={{ headerShown: false }}>
+              {(props) => <CreateRecipeScreen {...props} tema={theme} />}
+            </Stack.Screen>
+            <Stack.Screen name="MinhasReceitas">
+              {(props) => <MinhasReceitasScreen {...props} tema={theme} />}
+            </Stack.Screen>
+            <Stack.Screen name="Colecoes">
+              {(props) => (
+                <ColecoesScreen
+                  {...props}
+                  tema={theme}
                 />
               )}
             </Stack.Screen>

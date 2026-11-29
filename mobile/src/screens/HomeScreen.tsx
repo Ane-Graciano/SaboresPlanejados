@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   StyleSheet,
   Text,
@@ -11,6 +12,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { listarReceitasComunidade } from '../services/receitaUsuarioService';
 import { Feather } from '@expo/vector-icons';
 
 import RecipeCard from '../components/RecipeCard';
@@ -83,67 +85,153 @@ export default function HomeScreen({
     carregarFavoritos();
   }, []);
 
-  useEffect(() => {
-    const carregarDadosHome = async () => {
-      try {
-        setCarregandoReceitas(true);
-        setErroReceitas(false);
+  useFocusEffect(
+    useCallback(() => {
+      let ativo = true;
 
-        const receitas = await buscarTodasReceitas();
-        setReceitas(receitas);
-      } catch (error) {
-        console.log('Erro ao carregar receitas:', error);
-        setErroReceitas(true);
-      } finally {
-        setCarregandoReceitas(false);
-      }
+      const carregarDadosHome = async () => {
+        // Receitas gerais e receitas públicas da comunidade
+        try {
+          setCarregandoReceitas(true);
+          setErroReceitas(false);
 
-      try {
-        setCarregandoDestaques(true);
-        setErroDestaques(false);
+          const [receitasApi, receitasPublicas] = await Promise.all([
+            buscarTodasReceitas(),
+            listarReceitasComunidade(),
+          ]);
 
-        const receitas = await buscarReceitasEmDestaque();
-        setReceitasDestaque(receitas);
-      } catch (error) {
-        console.log('Erro ao carregar destaques:', error);
-        setErroDestaques(true);
-      } finally {
-        setCarregandoDestaques(false);
-      }
+          if (!ativo) return;
 
-      try {
-        setCarregandoSazonais(true);
-        setErroSazonais(false);
+          // Normaliza os dados das receitas criadas pelos usuários
+          const receitasComunitarias = (
+            Array.isArray(receitasPublicas) ? receitasPublicas : []
+          ).map((receita: any) => ({
+            ...receita,
+            id: receita.id,
+            titulo: String(receita.titulo ?? receita.nome ?? 'Receita'),
+            tempo: String(
+              receita.tempo ?? receita.tempoPreparo ?? '',
+            ),
+            imagem:
+              receita.imagem ??
+              receita.imagemUrl ??
+              receita.imagens?.[0] ??
+              '',
+            categoriaId:
+              receita.categoriaId ??
+              receita.categoria?.id ??
+              '',
+            isSaudavel: receita.isSaudavel ?? false,
+            tags: Array.isArray(receita.tags) ? receita.tags : [],
+          }));
 
-        const resposta = await buscarReceitasSazonais();
+          // Mantém as receitas existentes e acrescenta as públicas,
+          // evitando duplicidade pelo ID.
+          const receitasExistentes = Array.isArray(receitasApi)
+            ? receitasApi
+            : [];
 
-        setEstacaoAtual(resposta.estacao);
-        setReceitasSazonais(resposta.receitas);
-      } catch (error) {
-        console.log('Erro ao carregar receitas sazonais:', error);
-        setErroSazonais(true);
-      } finally {
-        setCarregandoSazonais(false);
-      }
+          const idsExistentes = new Set(
+            receitasExistentes.map((receita: any) => String(receita.id)),
+          );
 
-      try {
-        setCarregandoTema(true);
-        setErroTema(false);
+          const receitasNovas = receitasComunitarias.filter(
+            (receita: any) =>
+              !idsExistentes.has(String(receita.id)),
+          );
 
-        const resposta = await buscarReceitasPorTema();
+          setReceitas([
+            ...receitasExistentes,
+            ...receitasNovas,
+          ]);
+        } catch (error) {
+          console.log('Erro ao carregar receitas:', error);
 
-        setTemaAtual(resposta.tema);
-        setReceitasTema(resposta.receitas);
-      } catch (error) {
-        console.log('Erro ao carregar receitas por tema:', error);
-        setErroTema(true);
-      } finally {
-        setCarregandoTema(false);
-      }
-    };
+          if (ativo) {
+            setErroReceitas(true);
+          }
+        } finally {
+          if (ativo) {
+            setCarregandoReceitas(false);
+          }
+        }
 
-    carregarDadosHome();
-  }, []);
+        // Receitas em destaque
+        try {
+          setCarregandoDestaques(true);
+          setErroDestaques(false);
+
+          const resultado = await buscarReceitasEmDestaque();
+
+          if (ativo) {
+            setReceitasDestaque(resultado);
+          }
+        } catch (error) {
+          console.log('Erro ao carregar destaques:', error);
+
+          if (ativo) {
+            setErroDestaques(true);
+          }
+        } finally {
+          if (ativo) {
+            setCarregandoDestaques(false);
+          }
+        }
+
+        // Receitas sazonais
+        try {
+          setCarregandoSazonais(true);
+          setErroSazonais(false);
+
+          const resposta = await buscarReceitasSazonais();
+
+          if (ativo) {
+            setEstacaoAtual(resposta.estacao);
+            setReceitasSazonais(resposta.receitas);
+          }
+        } catch (error) {
+          console.log('Erro ao carregar receitas sazonais:', error);
+
+          if (ativo) {
+            setErroSazonais(true);
+          }
+        } finally {
+          if (ativo) {
+            setCarregandoSazonais(false);
+          }
+        }
+
+        // Receitas por tema
+        try {
+          setCarregandoTema(true);
+          setErroTema(false);
+
+          const resposta = await buscarReceitasPorTema();
+
+          if (ativo) {
+            setTemaAtual(resposta.tema);
+            setReceitasTema(resposta.receitas);
+          }
+        } catch (error) {
+          console.log('Erro ao carregar receitas por tema:', error);
+
+          if (ativo) {
+            setErroTema(true);
+          }
+        } finally {
+          if (ativo) {
+            setCarregandoTema(false);
+          }
+        }
+      };
+
+      carregarDadosHome();
+
+      return () => {
+        ativo = false;
+      };
+    }, []),
+  );
 
   const toggleFav = async (receita: Receita) => {
     try {
@@ -181,7 +269,7 @@ export default function HomeScreen({
   };
 
   const receitasFiltradas = receitas.filter((receita: any) => {
-    const matchesSearch = receita.titulo
+    const matchesSearch = String(receita.titulo ?? '')
       .toLowerCase()
       .includes(searchQuery.toLowerCase());
 

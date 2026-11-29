@@ -59,6 +59,7 @@ export default function PerfilScreen({
     0,
   );
 
+
   useEffect(() => {
     carregarUsuario();
   }, []);
@@ -129,6 +130,10 @@ export default function PerfilScreen({
     setShowEditModal(true);
   };
 
+  const handleNavigateColecoes = () => {
+    navigation.navigate('Colecoes');
+  };
+
   const handleNavigatePlanejadas = () => {
     navigation.navigate('Planner');
   };
@@ -180,6 +185,14 @@ export default function PerfilScreen({
     navigation.navigate('Historico');
   };
 
+  const handleNavigateCriarReceita = () => {
+    navigation.navigate('CreateRecipe');
+  };
+
+  const handleNavigateMinhasReceitas = () => {
+    navigation.navigate('MinhasReceitas');
+  };
+
   return (
     <SafeAreaView
       style={[
@@ -220,7 +233,10 @@ export default function PerfilScreen({
 
         <ProfileMenuList
           onNavigateFavoritos={handleNavigateFavoritos}
+          onNavigateMinhasReceitas={handleNavigateMinhasReceitas}
+          onNavigateColecoes={handleNavigateColecoes}
           onNavigatePantry={handleNavigatePantry}
+          onNavigateCriarReceita={handleNavigateCriarReceita}
           onNavigatePreferenciasAlimentares={
             handleNavigatePreferenciasAlimentares
           }

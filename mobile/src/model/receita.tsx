@@ -28,6 +28,12 @@ export interface Receita {
   temas?: string[];
   estacoes?: Estacao[];
   epocas?: Epoca[];
+  calorias?: string;
+  proteinas?: string;
+  carboidratos?: string;
+  gorduras?: string;
+  fibra?: string;
+  sodio?: string;
 }
 
 

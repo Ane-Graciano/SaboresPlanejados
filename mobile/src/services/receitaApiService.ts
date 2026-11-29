@@ -1,7 +1,8 @@
-import { Receita } from "../model/receita";
+
+import { Receita, Ingrediente } from '../model/receita';
+import { listarReceitasComunidade } from './receitaUsuarioService';
 
 const API_URL = 'http://192.168.1.50:3000';
-// const API_URL = 'http://10.13.56.72:3000';
 
 export interface FiltrosReceita {
   busca?: string;
@@ -13,7 +14,6 @@ export interface FiltrosReceita {
 }
 
 export type OrdenarPor = 'tempo' | 'popularidade' | 'data';
-
 export type Ordem = 'asc' | 'desc';
 
 export interface OrdenacaoReceita {
@@ -21,17 +21,131 @@ export interface OrdenacaoReceita {
   ordem?: Ordem;
 }
 
+type ReceitaUsuarioAPI = {
+  id: string;
+  titulo: string;
+  descricao?: string | null;
+  tempo: number;
+  porcoes: number;
+  dificuldade?: string | null;
+  categoria?: string | null;
+  chef?: string | null;
+  tipoPrato?: string | null;
+  culinaria?: string | null;
+  imagem?: string | null;
+  imagens?: string[];
+  ingredientes?: Array<{
+    name?: string;
+    qty?: string | number;
+    unit?: string;
+    nome?: string;
+    qtd?: string | number;
+    unidade?: string;
+  }>;
+  passos?: Array<string | { id?: number; text?: string; texto?: string }>;
+  dicas?: string | string[] | null;
+  historia?: string | null;
+  calorias?: string | null;
+  proteinas?: string | null;
+  carboidratos?: string | null;
+  gorduras?: string | null;
+  fibra?: string | null;
+  sodio?: string | null;
+  isPublic?: boolean;
+  createdAt?: string;
+};
+
+const converterIngrediente = (
+  ingrediente: NonNullable<ReceitaUsuarioAPI['ingredientes']>[number],
+): Ingrediente => ({
+  nome: ingrediente.nome || ingrediente.name || '',
+  qtd: ingrediente.qtd ?? ingrediente.qty ?? '',
+  unidade: ingrediente.unidade || ingrediente.unit || '',
+});
+
+export const converterReceitaUsuario = (
+  receita: ReceitaUsuarioAPI,
+): Receita => {
+  const passos = (receita.passos || [])
+    .map((passo) => {
+      if (typeof passo === 'string') {
+        return passo;
+      }
+
+      return passo.text || passo.texto || '';
+    })
+    .filter(Boolean);
+
+  const dicas = Array.isArray(receita.dicas)
+    ? receita.dicas
+    : receita.dicas
+      ? [receita.dicas]
+      : [];
+
+  return {
+    id: String(receita.id),
+    titulo: receita.titulo || 'Receita sem título',
+    descricao: receita.descricao || '',
+    tempo: `${receita.tempo || 0} min`,
+    porcoes: receita.porcoes || 2,
+    dificuldade: receita.dificuldade || 'Não informada',
+    categoriaId: receita.categoria || '',
+    chef: receita.chef || 'Comunidade',
+    tipoPrato: receita.tipoPrato || '',
+    culinaria: receita.culinaria || '',
+    imagem: receita.imagem || '',
+    imagens: receita.imagens || [],
+    ingredientes: (receita.ingredientes || []).map(converterIngrediente),
+    passos,
+    dicas,
+    historia: receita.historia || undefined,
+    isSaudavel: false,
+    avaliacao: undefined,
+    avaliacoesCount: undefined,
+    ...(receita.calorias != null && { calorias: receita.calorias }),
+    ...(receita.proteinas != null && { proteinas: receita.proteinas }),
+    ...(receita.carboidratos != null && { carboidratos: receita.carboidratos }),
+    ...(receita.gorduras != null && { gorduras: receita.gorduras }),
+    ...(receita.fibra != null && { fibra: receita.fibra }),
+    ...(receita.sodio != null && { sodio: receita.sodio }),
+  } as Receita;
+};
+
 export const buscarTodasReceitas = async (): Promise<Receita[]> => {
   const resposta = await fetch(`${API_URL}/receitas`);
 
   if (!resposta.ok) {
-    throw new Error('Não foi possível carregar as receitas.');
+    throw new Error('Não foi possível carregar as receitas do catálogo.');
   }
 
-  return resposta.json();
+  const receitasCatalogo: Receita[] = await resposta.json();
+
+  let receitasComunidade: Receita[] = [];
+
+  try {
+    const respostaComunidade = await listarReceitasComunidade();
+
+    receitasComunidade = (respostaComunidade as ReceitaUsuarioAPI[])
+      .filter((receita) => receita.isPublic === true)
+      .map(converterReceitaUsuario);
+  } catch (error) {
+    console.log('Erro ao carregar receitas da comunidade:', error);
+  }
+
+  const idsCatalogo = new Set(
+    receitasCatalogo.map((receita) => String(receita.id)),
+  );
+
+  const comunidadeSemDuplicatas = receitasComunidade.filter(
+    (receita) => !idsCatalogo.has(String(receita.id)),
+  );
+
+  return [...comunidadeSemDuplicatas, ...receitasCatalogo];
 };
 
-export const buscarReceitaPorId = async (id: string): Promise<Receita | null> => {
+export const buscarReceitaPorId = async (
+  id: string,
+): Promise<Receita | null> => {
   const resposta = await fetch(`${API_URL}/receitas/${id}`);
 
   if (resposta.status === 404) {
@@ -87,25 +201,11 @@ export const buscarReceitas = async (
 ): Promise<Receita[]> => {
   const params = new URLSearchParams();
 
-  if (filtros.busca) {
-    params.append('busca', filtros.busca);
-  }
-
-  if (filtros.ingrediente) {
-    params.append('ingrediente', filtros.ingrediente);
-  }
-
-  if (filtros.chef) {
-    params.append('chef', filtros.chef);
-  }
-
-  if (filtros.tipoPrato) {
-    params.append('tipoPrato', filtros.tipoPrato);
-  }
-
-  if (filtros.culinaria) {
-    params.append('culinaria', filtros.culinaria);
-  }
+  if (filtros.busca) params.append('busca', filtros.busca);
+  if (filtros.ingrediente) params.append('ingrediente', filtros.ingrediente);
+  if (filtros.chef) params.append('chef', filtros.chef);
+  if (filtros.tipoPrato) params.append('tipoPrato', filtros.tipoPrato);
+  if (filtros.culinaria) params.append('culinaria', filtros.culinaria);
 
   if (filtros.tempoMax !== undefined) {
     params.append('tempoMax', String(filtros.tempoMax));
@@ -125,5 +225,78 @@ export const buscarReceitas = async (
     throw new Error('Não foi possível buscar as receitas.');
   }
 
-  return resposta.json();
+  const receitasCatalogo: Receita[] = await resposta.json();
+
+  let receitasComunidade: Receita[] = [];
+
+  try {
+    const dados = await listarReceitasComunidade();
+
+    receitasComunidade = (dados as ReceitaUsuarioAPI[])
+      .filter((receita) => receita.isPublic === true)
+      .map(converterReceitaUsuario);
+  } catch (error) {
+    console.log('Erro ao buscar receitas da comunidade:', error);
+  }
+
+  const busca = filtros.busca?.toLowerCase().trim();
+
+  const comunidadeFiltrada = receitasComunidade.filter((receita) => {
+    if (busca && !receita.titulo.toLowerCase().includes(busca)) {
+      return false;
+    }
+
+    if (
+      filtros.ingrediente &&
+      !receita.ingredientes.some((ingrediente) =>
+        ingrediente.nome.toLowerCase().includes(filtros.ingrediente!.toLowerCase()),
+      )
+    ) {
+      return false;
+    }
+
+    if (
+      filtros.chef &&
+      !receita.chef.toLowerCase().includes(filtros.chef.toLowerCase())
+    ) {
+      return false;
+    }
+
+    if (
+      filtros.tipoPrato &&
+      receita.tipoPrato !== filtros.tipoPrato
+    ) {
+      return false;
+    }
+
+    if (
+      filtros.culinaria &&
+      receita.culinaria !== filtros.culinaria
+    ) {
+      return false;
+    }
+
+    if (filtros.tempoMax !== undefined) {
+      const tempo = Number.parseInt(receita.tempo, 10);
+
+      if (!tempo || tempo > filtros.tempoMax) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  const resultado = [...comunidadeFiltrada, ...receitasCatalogo];
+
+  if (ordenacao.ordenarPor === 'tempo') {
+    resultado.sort((a, b) => {
+      const diferenca =
+        Number.parseInt(a.tempo, 10) - Number.parseInt(b.tempo, 10);
+
+      return ordenacao.ordem === 'desc' ? -diferenca : diferenca;
+    });
+  }
+
+  return resultado;
 };

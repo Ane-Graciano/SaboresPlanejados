@@ -1,14 +1,20 @@
-
 import express from 'express';
 import receitaRoutes from './routes/receitaRoutes';
 import prisma from './lib/prisma';
 import preferenciasAlimentaresRoutes from './routes/preferenciasAlimentaresRoutes';
+import receitaUsuarioRoutes from './routes/receitaUsuarioRoutes';
+import colecaoRoutes from './routes/colecaoRoutes'; 
+import path from 'path';
 
 const app = express();
 
 const PORT = 3000;
 
 app.use(express.json());
+app.use(
+  '/uploads',
+  express.static(path.resolve(process.cwd(), 'uploads'))
+);
 
 app.get('/', (req, res) => {
   res.json({
@@ -18,6 +24,8 @@ app.get('/', (req, res) => {
 
 app.use('/receitas', receitaRoutes);
 app.use('/preferencias-alimentares', preferenciasAlimentaresRoutes);
+app.use('/minhas-receitas', receitaUsuarioRoutes);
+app.use('/colecoes', colecaoRoutes); // <--- 2. Registrar endpoint de coleções
 
 const iniciarServidor = async () => {
   try {

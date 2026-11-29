@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 
 interface RecipeVideoPlayerProps {
@@ -10,31 +11,23 @@ interface RecipeVideoPlayerProps {
 export function RecipeVideoPlayer({ videoUrl }: RecipeVideoPlayerProps) {
   const [hasError, setHasError] = useState(false);
 
-  // LOG DE DEPURAÇÃO: Veja no terminal do Metro se a URL está chegando correta e com https
-  console.log('URL do vídeo recebida no player:', videoUrl);
+  const isYouTube = videoUrl && (videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be'));
 
-  const player = useVideoPlayer(videoUrl || '', (playerInstance) => {
+  // Garante que a URL do embed do YouTube tenha os parâmetros corretos para evitar o erro 153
+  const getEmbedUrl = (url: string) => {
+    if (!url) return '';
+    const separator = url.includes('?') ? '&' : '?';
+    // Adiciona enablejsapi=1 e rel=0 para evitar bloqueios de embed do YouTube
+    return `${url}${separator}enablejsapi=1&rel=0&playsinline=1`;
+  };
+
+  const player = useVideoPlayer(!isYouTube ? videoUrl || '' : '', (playerInstance) => {
     playerInstance.loop = true;
   });
 
   useEffect(() => {
-    setHasError(false); // Reseta o erro ao trocar de receita
+    setHasError(false);
   }, [videoUrl]);
-
-  useEffect(() => {
-    if (!player) return;
-
-    const subscription = player.addListener('statusChange', (event) => {
-      if (event.status === 'error') {
-        console.error('Erro detalhado do expo-video:', event);
-        setHasError(true);
-      }
-    });
-
-    return () => {
-      subscription.remove();
-    };
-  }, [player]);
 
   if (!videoUrl) {
     return (
@@ -47,13 +40,35 @@ export function RecipeVideoPlayer({ videoUrl }: RecipeVideoPlayerProps) {
     );
   }
 
-  if (hasError) {
+  if (isYouTube) {
+    const finalYoutubeUrl = getEmbedUrl(videoUrl);
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+          <style>
+            body { margin: 0; background-color: #1a1a1a; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+            iframe { width: 100%; height: 100%; border: none; }
+          </style>
+        </head>
+        <body>
+          <iframe src="${finalYoutubeUrl}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        </body>
+      </html>
+    `;
+
     return (
-      <View style={styles.fallbackContainer}>
-        <Ionicons name="alert-circle-outline" size={32} color="#C46B3E" />
-        <Text style={styles.fallbackText}>
-          Não foi possível carregar o vídeo. Verifique se o link é um .mp4 válido.
-        </Text>
+      <View style={styles.container}>
+        <WebView
+          originWhitelist={['*']}
+          source={{ html: htmlContent }}
+          style={styles.video}
+          javaScriptEnabled={true}
+          domStorageEnabled={true}
+          allowsFullscreenVideo={true}
+          mediaPlaybackRequiresUserAction={false}
+        />
       </View>
     );
   }
@@ -96,7 +111,6 @@ const styles = StyleSheet.create({
     borderColor: '#E0D0BC',
   },
   fallbackText: {
-    fontFamily: 'Nunito',
     fontSize: 13,
     color: '#8A7560',
     textAlign: 'center',

@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -112,6 +111,7 @@ export default function DetalhesScreen({
   const [mostrarNutricao, setMostrarNutricao] = useState(false);
   const [mostrarMidiaNutricao, setMostrarMidiaNutricao] = useState(false);
 
+  // Corrigido aqui para evitar o erro "undefined is not a function"
   const [passosConcluidos, setPassosConcluidos] =
     useState<Set<number>>(new Set<number>());
 
@@ -159,16 +159,16 @@ export default function DetalhesScreen({
   }, [receita, restricoesUsuario]);
 
   const carregarReceita = async (): Promise<void> => {
-    if (!receitaId) {
-      if (receitaRecebida) {
-        setReceita(receitaRecebida);
-        setPorcoes(
-          route?.params?.porcoesInicial || receitaRecebida.porcoes || 2,
-        );
-        setIsLoading(false);
-        return;
-      }
+    if (receitaRecebida && receitaRecebida.ingredientes) {
+      setReceita(receitaRecebida);
+      setPorcoes(
+        route?.params?.porcoesInicial || receitaRecebida.porcoes || 2,
+      );
+      setIsLoading(false);
+      return;
+    }
 
+    if (!receitaId) {
       setReceita(null);
       setIsLoading(false);
       setIsNotFound(true);
@@ -256,44 +256,57 @@ export default function DetalhesScreen({
     });
   };
 
-  const detectarDuracao = (texto: string): number | null => {
-    let textoNormalizado = texto.toLowerCase();
+  
+const detectarDuracao = (passoItem: any): number | null => {
+  const texto =
+    typeof passoItem === 'string'
+      ? passoItem
+      : passoItem?.text || passoItem?.texto || '';
 
-    textoNormalizado = textoNormalizado.replace(
-      /(\d+)\s*h\s*(\d{1,2})(?!\d)/gi,
-      '$1 horas $2 minutos',
-    );
+  if (!texto || typeof texto !== 'string') {
+    return null;
+  }
 
-    textoNormalizado = textoNormalizado.replace(
-      /meia[- ]hora/gi,
-      '30 minutos',
-    );
+  let textoNormalizado = texto.toLowerCase();
 
-    const regex =
-      /(\d+(?:[.,]\d+)?)\s*(horas?|hrs?|hr|h|minutos?|mins?|min|segundos?|segs?|seg|s)(?![a-z])/gi;
+  textoNormalizado = textoNormalizado.replace(
+    /(\d+)\s*h\s*(\d{1,2})(?!\d)/gi,
+    '$1 horas $2 minutos',
+  );
 
-    let totalSegundos = 0;
-    let encontrouDuracao = false;
+  textoNormalizado = textoNormalizado.replace(
+    /meia[- ]hora/gi,
+    '30 minutos',
+  );
 
-    for (const resultado of textoNormalizado.matchAll(regex)) {
-      const valor = Number(resultado[1].replace(',', '.'));
-      const unidade = resultado[2].toLowerCase();
+  const regex =
+    /(\d+(?:[.,]\d+)?)\s*(horas?|hrs?|hr|h|minutos?|mins?|min|segundos?|segs?|seg|s)(?![a-z])/gi;
 
-      if (unidade.startsWith('h')) {
-        totalSegundos += valor * 3600;
-      } else if (unidade.startsWith('min')) {
-        totalSegundos += valor * 60;
-      } else {
-        totalSegundos += valor;
-      }
+  let totalSegundos = 0;
+  let encontrouDuracao = false;
 
-      encontrouDuracao = true;
+  let resultado: RegExpExecArray | null;
+
+  while ((resultado = regex.exec(textoNormalizado)) !== null) {
+    const valor = Number(resultado[1].replace(',', '.'));
+    const unidade = resultado[2].toLowerCase();
+
+    if (unidade.startsWith('h')) {
+      totalSegundos += valor * 3600;
+    } else if (unidade.startsWith('min')) {
+      totalSegundos += valor * 60;
+    } else {
+      totalSegundos += valor;
     }
 
-    return encontrouDuracao && totalSegundos > 0
-      ? Math.round(totalSegundos)
-      : null;
-  };
+    encontrouDuracao = true;
+  }
+
+  return encontrouDuracao && totalSegundos > 0
+    ? Math.round(totalSegundos)
+    : null;
+};
+
 
   const iniciarTimerDaEtapa = (
     index: number,
@@ -1147,6 +1160,46 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     lineHeight: 22,
   },
+  estoqueListContainer: {
+    gap: 8,
+    marginVertical: 12,
+  },
+  estoqueItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 10,
+  },
+  estoqueDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  estoqueItemNome: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  badgeEstoque: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  badgeEmEstoque: {
+    backgroundColor: '#EBF2EB',
+  },
+  badgeFaltando: {
+    backgroundColor: '#FCEFE9',
+  },
+  textoBadgeEstoque: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
   fixedBottomContainer: {
     position: 'absolute',
     bottom: 0,
@@ -1207,52 +1260,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     backgroundColor: '#2E4A2E',
-    borderRadius: 18,
-    paddingVertical: 16,
+    borderRadius: 14,
+    paddingVertical: 14,
   },
   primaryButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: 'bold',
     color: '#FAF6F0',
-  },
-  estoqueListContainer: {
-    marginTop: 12,
-    gap: 8,
-  },
-  estoqueItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  estoqueDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  estoqueItemNome: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  badgeEstoque: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  badgeEmEstoque: {
-    backgroundColor: '#EEF5EE',
-  },
-  badgeFaltando: {
-    backgroundColor: '#FDF0EB',
-  },
-  textoBadgeEstoque: {
-    fontSize: 11,
-    fontWeight: 'bold',
   },
 });

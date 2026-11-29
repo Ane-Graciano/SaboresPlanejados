@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import {
   StyleSheet,
@@ -18,6 +17,9 @@ interface ProfileMenuListProps {
   isDark: boolean;
   toggleTheme?: () => void;
   onNavigateHistorico: () => void;
+  onNavigateCriarReceita?: () => void;
+  onNavigateMinhasReceitas: () => void;
+  onNavigateColecoes: () => void;
 }
 
 export default function ProfileMenuList({
@@ -27,6 +29,9 @@ export default function ProfileMenuList({
   onOpenLogoutModal,
   onDirectLogout,
   onNavigateHistorico,
+  onNavigateCriarReceita,
+  onNavigateMinhasReceitas,
+  onNavigateColecoes,
   isDark,
   toggleTheme,
 }: ProfileMenuListProps) {
@@ -59,7 +64,56 @@ export default function ProfileMenuList({
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.row, { borderBottomWidth: 0 }]}
+          style={styles.row}
+          onPress={onNavigateMinhasReceitas}
+        >
+          <View style={[styles.rowIcon, { backgroundColor: isDark ? '#2A3C30' : '#F0EAE1' }]}>
+            <Ionicons name="book-outline" size={18} color={isDark ? '#E0E7E1' : '#2C2016'} />
+          </View>
+
+          <View style={styles.rowTextContainer}>
+            <Text style={[styles.rowLabel, isDark && styles.textDark]}>
+              Minhas receitas
+            </Text>
+            <Text style={styles.rowSub}>
+              Receitas criadas por si
+            </Text>
+          </View>
+
+          <Ionicons name="chevron-forward" size={18} color="#C4B4A4" />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.row}
+          onPress={onNavigateColecoes}
+        >
+          <View
+            style={[
+              styles.rowIcon,
+              { backgroundColor: isDark ? '#2A3C30' : '#F0EAE1' },
+            ]}
+          >
+            <Ionicons
+              name="folder-open-outline"
+              size={18}
+              color={isDark ? '#E0E7E1' : '#2C2016'}
+            />
+          </View>
+
+          <View style={styles.rowTextContainer}>
+            <Text style={[styles.rowLabel, isDark && styles.textDark]}>
+              Minhas coleções
+            </Text>
+            <Text style={styles.rowSub}>
+              Organize suas receitas salvas
+            </Text>
+          </View>
+
+          <Ionicons name="chevron-forward" size={18} color="#C4B4A4" />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.row}
           onPress={onNavigatePantry}
         >
           <View style={[styles.rowIcon, { backgroundColor: isDark ? '#2A3C30' : '#F0EAE1' }]}>
@@ -77,9 +131,9 @@ export default function ProfileMenuList({
 
           <Ionicons name="chevron-forward" size={18} color="#C4B4A4" />
         </TouchableOpacity>
-        
+
         <TouchableOpacity
-          style={[styles.row, { borderBottomWidth: 0 }]}
+          style={styles.row}
           onPress={onNavigateHistorico}
         >
           <View style={[styles.rowIcon, { backgroundColor: isDark ? '#2A3C30' : '#F0EAE1' }]}>
@@ -97,13 +151,32 @@ export default function ProfileMenuList({
 
           <Ionicons name="chevron-forward" size={18} color="#C4B4A4" />
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.row, { borderBottomWidth: 0 }]}
+          onPress={onNavigateCriarReceita}
+        >
+          <View style={[styles.rowIcon, { backgroundColor: isDark ? '#2A3C30' : '#F0EAE1' }]}>
+            <Text style={{ fontSize: 16 }}>✍️</Text>
+          </View>
+
+          <View style={styles.rowTextContainer}>
+            <Text style={[styles.rowLabel, isDark && styles.textDark]}>
+              Criar receita
+            </Text>
+            <Text style={styles.rowSub}>
+              Adicione sua própria receita
+            </Text>
+          </View>
+
+          <Ionicons name="chevron-forward" size={18} color="#C4B4A4" />
+        </TouchableOpacity>
       </View>
 
       {/* Seção Preferências */}
       <Text style={styles.sectionTitle}>PREFERÊNCIAS</Text>
 
       <View style={[styles.sectionBox, isDark && styles.sectionBoxDark]}>
-        {/* Nova opção: Preferências alimentares */}
         <TouchableOpacity
           style={styles.row}
           onPress={onNavigatePreferenciasAlimentares}
@@ -212,7 +285,7 @@ export default function ProfileMenuList({
             </Text>
           </View>
 
-          <Ionicons name="chevron-forward" size={18} color="#C4B4A4" />
+          <Ionicons name="chevron-forward" size={18} color="#C46B3E" />
         </TouchableOpacity>
       </View>
     </View>

@@ -160,3 +160,55 @@ model PreferenciasAlimentares {
   restricoes  Json
   atualizadoEm DateTime @updatedAt
 }
+
+model ReceitaUsuario {
+  id           String           @id @default(uuid())
+  firebaseUid  String
+  titulo       String
+  descricao    String?          @db.Text
+  tempo        Int
+  porcoes      Int
+  dificuldade  String?
+  categoria    String?
+  chef         String?
+  tipoPrato    String?
+  culinaria    String?
+  imagem       String?          @db.Text
+  imagens      Json?           
+  videoUrl     String?          @db.Text
+  calorias     String?
+  proteinas    String?
+  carboidratos String?
+  gorduras     String?
+  fibra        String?
+  sodio        String?
+  ingredientes Json             // [{name, qty, unit}]
+  passos       Json             // [{id, text}]
+  dicas        String?          @db.Text
+  historia     String?          @db.Text
+  isPublic     Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  colecoes     ReceitaColecao[]
+}
+
+model Colecao {
+  id        String           @id @default(uuid())
+  firebaseUid String         // Dono da coleção
+  nome      String
+  icone     String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  receitas  ReceitaColecao[]
+}
+
+model ReceitaColecao {
+  receitaId String
+  colecaoId String
+  receita   ReceitaUsuario @relation(fields: [receitaId], references: [id], onDelete: Cascade)
+  colecao   Colecao        @relation(fields: [colecaoId], references: [id], onDelete: Cascade)
+
+  @@id([receitaId, colecaoId])
+}
