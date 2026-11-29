@@ -181,15 +181,23 @@ export default function AppNavigator({
               )}
             </Stack.Screen>
 
-            <Stack.Screen
-              name="ReadingMode"
-              component={ReadingModeScreen}
-            />
+            <Stack.Screen name="ReadingMode">
+              {(props) => (
+                <ReadingModeScreen
+                  {...props}
+                  theme={theme}
+                />
+              )}
+            </Stack.Screen>
 
-            <Stack.Screen
-              name="TimerScreen"
-              component={TimerScreen}
-            />
+            <Stack.Screen name="TimerScreen">
+              {(props) => (
+                <TimerScreen
+                  {...props}
+                  theme={theme}
+                />
+              )}
+            </Stack.Screen>
 
             <Stack.Screen name="Favoritos">
               {(props) => (

@@ -18,6 +18,7 @@ import { Feather } from '@expo/vector-icons';
 import RecipeCard from '../components/RecipeCard';
 import { CategoryList } from '../components/CategoryList';
 import { QuickFilters } from '../components/QuickFilters';
+import HelpModal from '../components/HelpModal';
 
 import {
   CATEGORIAS,
@@ -61,6 +62,7 @@ export default function HomeScreen({
   const [carregandoSazonais, setCarregandoSazonais] = useState(true);
   const [carregandoTema, setCarregandoTema] = useState(true);
   const [surpreendendo, setSurpreendendo] = useState(false);
+  const [helpVisible, setHelpVisible] = useState(false);
 
   const [erroReceitas, setErroReceitas] = useState(false);
   const [erroDestaques, setErroDestaques] = useState(false);
@@ -330,6 +332,24 @@ export default function HomeScreen({
           </View>
 
           <View style={styles.headerRight}>
+            <TouchableOpacity
+              style={[
+                styles.themeToggle,
+                {
+                  backgroundColor: isDark ? '#172B20' : '#E8DFD3',
+                  borderColor: isDark ? '#2D4536' : '#D4C8BA',
+                },
+              ]}
+              onPress={() => setHelpVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Ajuda da tela inicial"
+            >
+              <Feather
+                name="help-circle"
+                size={18}
+                color={isDark ? '#FAF6F0' : '#2C2016'}
+              />
+            </TouchableOpacity>
             <TouchableOpacity
               style={[
                 styles.themeToggle,
@@ -832,6 +852,22 @@ export default function HomeScreen({
             </View>
           )}
       </ScrollView>
+      <HelpModal
+        visible={helpVisible}
+        onClose={() => setHelpVisible(false)}
+        title="Ajuda — Tela inicial"
+        description="Na tela inicial você encontra receitas, categorias e atalhos para descobrir o que cozinhar."
+        isDark={isDark}
+        steps={[
+          'Use a barra de pesquisa para localizar receitas pelo nome.',
+          'Explore as receitas em destaque, sazonais e temáticas para descobrir novas opções.',
+          'Selecione uma categoria para visualizar receitas daquele tipo.',
+          'Use os filtros rápidos para encontrar receitas de acordo com suas preferências.',
+          'Toque em Surpreenda-me para abrir uma receita escolhida aleatoriamente.',
+          'Toque em Ver todas para acessar a tela de busca e explorar o catálogo completo.',
+          'Use o ícone de sol ou lua para alternar entre os temas claro e escuro.',
+        ]}
+      />
     </SafeAreaView>
   );
 }

@@ -46,9 +46,21 @@ const rotulosRefeicoes: {
     { key: "jantar", rotulo: "Jantar", emoji: "🌙" },
   ];
 
-export default function PlannerScreen({ navigation }: any) {
-  const [isDark, setIsDark] = useState(false);
+type ThemeType = 'light' | 'dark';
+
+interface PlannerScreenProps {
+  navigation: any;
+  theme?: ThemeType;
+  toggleTheme?: () => void;
+}
+
+export default function PlannerScreen({
+  navigation,
+  theme = 'dark',
+}: PlannerScreenProps) {
+  const isDark = theme === 'dark';
   const [gerandoPdf, setGerandoPdf] = useState(false);
+  const [mostrarAjuda, setMostrarAjuda] = useState(false);
 
   const [lembreteSemanal, setLembreteSemanal] =
     useState<LembreteAgendado | null>(null);
@@ -747,45 +759,63 @@ export default function PlannerScreen({ navigation }: any) {
       >
 
         <View style={styles.linhaCabecalho}>
-          <View>
+          <View style={styles.tituloCabecalho}>
             <Text style={[styles.subtituloData, { color: themeMuted }]}>
               Planejamento Familiar
             </Text>
+
             <Text style={[styles.titulo, { color: themeText }]}>
               Meu planejamento
             </Text>
           </View>
 
-          <View style={styles.grupoHistorico}>
+          <View style={styles.acoesCabecalho}>
             <TouchableOpacity
-              disabled={!podeDesfazer}
-              onPress={desfazer}
               style={[
-                styles.botaoHistorico,
+                styles.botaoAjuda,
                 {
-                  opacity: podeDesfazer ? 1 : 0.4,
+                  backgroundColor: cardBg,
                   borderColor: themeBorder,
-                  backgroundColor: cardBg
-                }
+                },
               ]}
+              onPress={() => setMostrarAjuda(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Ajuda sobre o planejamento"
             >
-              <Feather name="rotate-ccw" size={16} color={themeText} />
+              <Feather name="help-circle" size={19} color={themeText} />
             </TouchableOpacity>
 
-            <TouchableOpacity
-              disabled={!podeRefazer}
-              onPress={refazer}
-              style={[
-                styles.botaoHistorico,
-                {
-                  opacity: podeRefazer ? 1 : 0.4,
-                  borderColor: themeBorder,
-                  backgroundColor: cardBg
-                }
-              ]}
-            >
-              <Feather name="rotate-cw" size={16} color={themeText} />
-            </TouchableOpacity>
+            <View style={styles.grupoHistorico}>
+              <TouchableOpacity
+                disabled={!podeDesfazer}
+                onPress={desfazer}
+                style={[
+                  styles.botaoHistorico,
+                  {
+                    opacity: podeDesfazer ? 1 : 0.4,
+                    borderColor: themeBorder,
+                    backgroundColor: cardBg,
+                  },
+                ]}
+              >
+                <Feather name="rotate-ccw" size={16} color={themeText} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                disabled={!podeRefazer}
+                onPress={refazer}
+                style={[
+                  styles.botaoHistorico,
+                  {
+                    opacity: podeRefazer ? 1 : 0.4,
+                    borderColor: themeBorder,
+                    backgroundColor: cardBg,
+                  },
+                ]}
+              >
+                <Feather name="rotate-cw" size={16} color={themeText} />
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
 
@@ -1035,8 +1065,15 @@ export default function PlannerScreen({ navigation }: any) {
         </View>
 
         {descricaoUltimaAcao && (
-          <View style={styles.caixaAviso}>
-            <Text style={styles.textoAviso}>{descricaoUltimaAcao}</Text>
+          <View
+            style={[
+              styles.caixaAviso,
+              { backgroundColor: cardBg, borderColor: themeBorder, borderWidth: 1 },
+            ]}
+          >
+            <Text style={[styles.textoAviso, { color: themeText }]}>
+              {descricaoUltimaAcao}
+            </Text>
           </View>
         )}
 
@@ -1147,6 +1184,156 @@ export default function PlannerScreen({ navigation }: any) {
                 </Text>
               </TouchableOpacity>
             )}
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={mostrarAjuda}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMostrarAjuda(false)}
+      >
+        <View style={styles.helpOverlay}>
+          <View
+            style={[
+              styles.helpModal,
+              { backgroundColor: themeBg },
+            ]}
+          >
+            <View style={styles.helpHeader}>
+              <View style={styles.helpTitleContainer}>
+                <Feather
+                  name="help-circle"
+                  size={23}
+                  color={themeText}
+                />
+
+                <Text style={[styles.helpTitle, { color: themeText }]}>
+                  Como usar o planejamento?
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setMostrarAjuda(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar ajuda"
+              >
+                <Feather name="x" size={23} color={themeMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.helpScroll}
+              showsVerticalScrollIndicator={false}
+            >
+              {[
+                {
+                  icon: 'calendar',
+                  title: 'Escolher os dias',
+                  description:
+                    'Utilize o seletor de dias para navegar pela semana. Você também pode escolher visualizar 3, 5 ou 7 dias.',
+                },
+                {
+                  icon: 'coffee',
+                  title: 'Adicionar refeições',
+                  description:
+                    'Toque em Adicionar receita para escolher uma receita e incluí-la no café da manhã, almoço, jantar ou em uma refeição extra.',
+                },
+                {
+                  icon: 'edit-3',
+                  title: 'Editar refeições',
+                  description:
+                    'Utilize os cartões das refeições para consultar detalhes, ajustar porções ou remover receitas do planejamento.',
+                },
+                {
+                  icon: 'clock',
+                  title: 'Dias anteriores',
+                  description:
+                    'Você pode consultar o histórico dos dias anteriores, mas não pode realizar alterações neles.',
+                },
+                {
+                  icon: 'rotate-ccw',
+                  title: 'Desfazer e refazer',
+                  description:
+                    'Use as setas no cabeçalho para desfazer uma alteração ou refazer uma ação desfeita.',
+                },
+                {
+                  icon: 'bell',
+                  title: 'Lembrete semanal',
+                  description:
+                    'Configure um dia e horário para receber uma notificação que ajude a lembrar de organizar suas refeições.',
+                },
+                {
+                  icon: 'alert-circle',
+                  title: 'Restrições alimentares',
+                  description:
+                    'Os avisos indicam ingredientes incompatíveis com as restrições alimentares cadastradas nas suas preferências.',
+                },
+                {
+                  icon: 'shopping-cart',
+                  title: 'Gerar compras da semana',
+                  description:
+                    'Crie uma lista de compras com os ingredientes das receitas planejadas para a semana.',
+                },
+                {
+                  icon: 'share-2',
+                  title: 'Compartilhar planejamento',
+                  description:
+                    'Compartilhe o resumo das refeições planejadas com outras pessoas.',
+                },
+                {
+                  icon: 'file-text',
+                  title: 'Exportar PDF',
+                  description:
+                    'Gere um documento PDF com as refeições organizadas por dia, incluindo porções e tempo de preparo quando disponíveis.',
+                },
+              ].map((item, index) => (
+                <View key={index} style={styles.helpItem}>
+                  <View
+                    style={[
+                      styles.helpIcon,
+                      { backgroundColor: cardBg },
+                    ]}
+                  >
+                    <Feather
+                      name={item.icon as any}
+                      size={19}
+                      color={themeText}
+                    />
+                  </View>
+
+                  <View style={styles.helpItemContent}>
+                    <Text
+                      style={[
+                        styles.helpItemTitle,
+                        { color: themeText },
+                      ]}
+                    >
+                      {item.title}
+                    </Text>
+
+                    <Text
+                      style={[
+                        styles.helpItemDescription,
+                        { color: themeMuted },
+                      ]}
+                    >
+                      {item.description}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.helpCloseButton}
+              onPress={() => setMostrarAjuda(false)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.helpCloseButtonText}>
+                Entendi
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -1407,5 +1594,106 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: 'bold',
+  },
+  tituloCabecalho: {
+    flex: 1,
+  },
+
+  acoesCabecalho: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+
+  botaoAjuda: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  helpOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+
+  helpModal: {
+    width: '100%',
+    maxWidth: 440,
+    maxHeight: '85%',
+    borderRadius: 22,
+    padding: 20,
+  },
+
+  helpHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 18,
+  },
+
+  helpTitleContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    flex: 1,
+  },
+
+  helpTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+
+  helpScroll: {
+    flexGrow: 0,
+  },
+
+  helpItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginBottom: 19,
+  },
+
+  helpIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  helpItemContent: {
+    flex: 1,
+  },
+
+  helpItemTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+
+  helpItemDescription: {
+    fontSize: 12.5,
+    lineHeight: 19,
+  },
+
+  helpCloseButton: {
+    backgroundColor: '#2E4A2E',
+    borderRadius: 13,
+    alignItems: 'center',
+    paddingVertical: 13,
+    marginTop: 8,
+  },
+
+  helpCloseButtonText: {
+    color: '#FAF6F0',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

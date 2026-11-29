@@ -12,8 +12,16 @@ function fmt(s: number) {
   return `${m}:${sec}`;
 }
 
-export default function TimerScreen({ navigation }: any) {
-  const [isDark] = useState(false);
+interface TimerScreenProps {
+  navigation: any;
+  theme?: 'light' | 'dark';
+}
+
+export default function TimerScreen({
+  navigation,
+  theme = 'dark',
+}: TimerScreenProps) {
+  const isDark = theme === 'dark';
   const [showForm, setShowForm] = useState(false);
 
   const {

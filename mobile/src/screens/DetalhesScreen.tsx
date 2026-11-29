@@ -120,6 +120,7 @@ export default function DetalhesScreen({
   const [lembreteAtual, setLembreteAtual] =
     useState<LembreteAgendado | null>(null);
   const [salvandoLembrete, setSalvandoLembrete] = useState(false);
+  const [mostrarAjuda, setMostrarAjuda] = useState(false);
 
   const porcoesIniciais =
     route?.params?.porcoesInicial || receitaRecebida?.porcoes || 2;
@@ -771,6 +772,25 @@ export default function DetalhesScreen({
                 </Text>
               </View>
             )}
+
+            <TouchableOpacity
+              style={[
+                styles.helpButton,
+                {
+                  backgroundColor: cores.fundoDestaque,
+                  borderColor: cores.borda,
+                },
+              ]}
+              onPress={() => setMostrarAjuda(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Ajuda sobre os detalhes da receita"
+            >
+              <Ionicons
+                name="help-circle-outline"
+                size={23}
+                color={cores.destaque}
+              />
+            </TouchableOpacity>
           </View>
 
           <View style={styles.metaRow}>
@@ -1447,6 +1467,159 @@ export default function DetalhesScreen({
           </View>
         </View>
       </Modal>
+      <Modal
+        visible={mostrarAjuda}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMostrarAjuda(false)}
+      >
+        <View style={styles.helpOverlay}>
+          <View
+            style={[
+              styles.helpModal,
+              { backgroundColor: cores.superficie },
+            ]}
+          >
+            <View style={styles.helpHeader}>
+              <View style={styles.helpTitleContainer}>
+                <Ionicons
+                  name="help-circle"
+                  size={25}
+                  color={cores.destaque}
+                />
+
+                <Text
+                  style={[
+                    styles.helpTitle,
+                    { color: cores.texto },
+                  ]}
+                >
+                  Como usar esta tela?
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setMostrarAjuda(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar ajuda"
+              >
+                <Ionicons
+                  name="close"
+                  size={25}
+                  color={cores.textoSecundario}
+                />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={styles.helpScroll}
+            >
+              {[
+                {
+                  icon: 'information-circle-outline',
+                  title: 'Informações da receita',
+                  description:
+                    'Consulte a descrição, o tempo de preparo, a dificuldade e a quantidade de porções.',
+                },
+                {
+                  icon: 'share-social-outline',
+                  title: 'Compartilhar',
+                  description:
+                    'Toque em Compartilhar receita para enviar os ingredientes, as quantidades ajustadas e o modo de preparo.',
+                },
+                {
+                  icon: 'notifications-outline',
+                  title: 'Lembretes',
+                  description:
+                    'Agende uma notificação para lembrar quando preparar a receita. Você também pode editar ou cancelar o lembrete.',
+                },
+                {
+                  icon: 'restaurant-outline',
+                  title: 'Ingredientes e porções',
+                  description:
+                    'Aumente ou diminua as porções para recalcular as quantidades. Confira também quais ingredientes estão disponíveis na sua despensa.',
+                },
+                {
+                  icon: 'timer-outline',
+                  title: 'Modo de preparo e timers',
+                  description:
+                    'Marque as etapas concluídas e utilize os timers para acompanhar o tempo de cada etapa.',
+                },
+                {
+                  icon: 'images-outline',
+                  title: 'Galeria, dicas e nutrição',
+                  description:
+                    'Explore as imagens, consulte as dicas e utilize o botão Vídeo e informações nutricionais para acessar os conteúdos adicionais disponíveis.',
+                },
+                {
+                  icon: 'cart-outline',
+                  title: 'Lista de compras',
+                  description:
+                    'Toque em Gerar lista de compras para criar uma lista com os ingredientes e as quantidades da receita.',
+                },
+                {
+                  icon: 'calendar-outline',
+                  title: 'Planejamento',
+                  description:
+                    'Quando disponível, utilize Adicionar ao planejamento para incluir a receita no seu plano de refeições.',
+                },
+                {
+                  icon: 'play-circle-outline',
+                  title: 'Começar preparo',
+                  description:
+                    'Inicie o modo de preparo para acompanhar a receita durante a execução.',
+                },
+              ].map((item, index) => (
+                <View key={index} style={styles.helpItem}>
+                  <View
+                    style={[
+                      styles.helpIcon,
+                      { backgroundColor: cores.fundoDestaque },
+                    ]}
+                  >
+                    <Ionicons
+                      name={item.icon as any}
+                      size={20}
+                      color={cores.destaque}
+                    />
+                  </View>
+
+                  <View style={styles.helpItemContent}>
+                    <Text
+                      style={[
+                        styles.helpItemTitle,
+                        { color: cores.texto },
+                      ]}
+                    >
+                      {item.title}
+                    </Text>
+
+                    <Text
+                      style={[
+                        styles.helpItemDescription,
+                        { color: cores.textoSecundario },
+                      ]}
+                    >
+                      {item.description}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.helpCloseButton}
+              onPress={() => setMostrarAjuda(false)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.helpCloseButtonText}>
+                Entendi
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1870,6 +2043,97 @@ const styles = StyleSheet.create({
   },
 
   compartilharButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  helpButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+
+  helpOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+
+  helpModal: {
+    width: '100%',
+    maxWidth: 440,
+    maxHeight: '85%',
+    borderRadius: 22,
+    padding: 20,
+  },
+
+  helpHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 18,
+  },
+
+  helpTitleContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+
+  helpTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+
+  helpScroll: {
+    flexGrow: 0,
+  },
+
+  helpItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginBottom: 19,
+  },
+
+  helpIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  helpItemContent: {
+    flex: 1,
+  },
+
+  helpItemTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+
+  helpItemDescription: {
+    fontSize: 12.5,
+    lineHeight: 19,
+  },
+
+  helpCloseButton: {
+    backgroundColor: '#2E4A2E',
+    borderRadius: 13,
+    alignItems: 'center',
+    paddingVertical: 13,
+    marginTop: 8,
+  },
+
+  helpCloseButtonText: {
+    color: '#FAF6F0',
     fontSize: 14,
     fontWeight: '700',
   },

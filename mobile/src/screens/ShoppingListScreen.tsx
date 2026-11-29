@@ -88,6 +88,7 @@ export default function ShoppingListScreen({
   const [nomeEstabelecimento, setNomeEstabelecimento] = useState('');
   const [concluidosExpandidos, setConcluidosExpandidos] = useState(false);
   const [gerandoPdf, setGerandoPdf] = useState(false);
+  const [mostrarAjuda, setMostrarAjuda] = useState(false);
 
   const total = itens.length;
   const comprados = itens.filter((item) => item.comprado);
@@ -593,22 +594,42 @@ export default function ShoppingListScreen({
           </Text>
         </View>
 
-        {!estaVazio && (
-          <View
+        <View style={styles.headerAcoes}>
+          <TouchableOpacity
             style={[
-              styles.badgePendentes,
+              styles.botaoAjuda,
               {
-                backgroundColor:
-                  quantidadePendentes > 0 ? '#2E4A2E' : '#6B8C6B',
+                backgroundColor: isDark ? '#1F3427' : '#EEF5EE',
+                borderColor: isDark ? '#2D4536' : '#C8DFCA',
               },
             ]}
+            onPress={() => setMostrarAjuda(true)}
+            accessibilityLabel="Ajuda sobre a lista de compras"
           >
-            <Text style={styles.textoBadgePendentes}>
-              {quantidadePendentes}{' '}
-              {quantidadePendentes === 1 ? 'item' : 'itens'} para comprar
-            </Text>
-          </View>
-        )}
+            <Feather
+              name="help-circle"
+              size={21}
+              color={isDark ? '#FAF6F0' : '#2E4A2E'}
+            />
+          </TouchableOpacity>
+
+          {!estaVazio && (
+            <View
+              style={[
+                styles.badgePendentes,
+                {
+                  backgroundColor:
+                    quantidadePendentes > 0 ? '#2E4A2E' : '#6B8C6B',
+                },
+              ]}
+            >
+              <Text style={styles.textoBadgePendentes}>
+                {quantidadePendentes}{' '}
+                {quantidadePendentes === 1 ? 'item' : 'itens'} para comprar
+              </Text>
+            </View>
+          )}
+        </View>
       </View>
 
       {/* Seleção de estabelecimentos */}
@@ -1107,6 +1128,149 @@ export default function ShoppingListScreen({
           </>
         )}
       </ScrollView>
+
+      <Modal
+        visible={mostrarAjuda}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMostrarAjuda(false)}
+      >
+        <View style={styles.overlayAjuda}>
+          <View
+            style={[
+              styles.modalAjuda,
+              { backgroundColor: isDark ? '#15251C' : '#FAF8F5' },
+            ]}
+          >
+            <View style={styles.headerAjuda}>
+              <View style={styles.tituloAjudaArea}>
+                <Feather
+                  name="shopping-bag"
+                  size={22}
+                  color="#6B8C6B"
+                />
+                <Text
+                  style={[
+                    styles.tituloAjuda,
+                    { color: isDark ? '#FAF6F0' : '#2C2016' },
+                  ]}
+                >
+                  Como usar a lista
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setMostrarAjuda(false)}
+                accessibilityLabel="Fechar ajuda"
+              >
+                <Feather
+                  name="x"
+                  size={22}
+                  color={isDark ? '#FAF6F0' : '#6B5744'}
+                />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={styles.conteudoAjuda}
+            >
+              {[
+                {
+                  icone: 'list',
+                  titulo: 'Organize suas listas',
+                  descricao:
+                    'Use Meu mercado ou crie listas para diferentes estabelecimentos, como supermercado, feira ou açougue.',
+                },
+                {
+                  icone: 'plus-circle',
+                  titulo: 'Adicione produtos',
+                  descricao:
+                    'Toque em Adicionar item para cadastrar produtos manualmente. Você também pode editar ou remover itens existentes.',
+                },
+                {
+                  icone: 'zap',
+                  titulo: 'Gere a lista do planejamento',
+                  descricao:
+                    'Toque em Gerar da semana, escolha um estabelecimento e aproveite os ingredientes das refeições planejadas para montar sua lista.',
+                },
+                {
+                  icone: 'check-circle',
+                  titulo: 'Marque os produtos comprados',
+                  descricao:
+                    'Toque no quadrado ao lado de um produto para marcá-lo como comprado. Use Marcar todos para concluir todos de uma vez.',
+                },
+                {
+                  icone: 'package',
+                  titulo: 'Envie para a despensa',
+                  descricao:
+                    'Expanda a seção Itens já no carrinho e toque em Enviar para despensa para encaminhar os produtos comprados.',
+                },
+                {
+                  icone: 'settings',
+                  titulo: 'Gerencie estabelecimentos',
+                  descricao:
+                    'Use Gerenciar para excluir listas personalizadas. Você pode transferir os itens para Meu mercado ou excluir a lista e seus itens.',
+                },
+                {
+                  icone: 'share-2',
+                  titulo: 'Compartilhe sua lista',
+                  descricao:
+                    'Use Compartilhar lista para enviar os produtos e seus status por outros aplicativos.',
+                },
+                {
+                  icone: 'file-text',
+                  titulo: 'Exporte em PDF',
+                  descricao:
+                    'Toque em Exportar lista em PDF para gerar um documento organizado por categorias, com quantidades e status dos produtos.',
+                },
+              ].map((item, index) => (
+                <View key={index} style={styles.itemAjuda}>
+                  <View
+                    style={[
+                      styles.iconeAjuda,
+                      { backgroundColor: isDark ? '#1F3427' : '#EEF5EE' },
+                    ]}
+                  >
+                    <Feather
+                      name={item.icone as any}
+                      size={19}
+                      color="#6B8C6B"
+                    />
+                  </View>
+
+                  <View style={styles.textoAjudaArea}>
+                    <Text
+                      style={[
+                        styles.subtituloAjuda,
+                        { color: isDark ? '#FAF6F0' : '#2C2016' },
+                      ]}
+                    >
+                      {item.titulo}
+                    </Text>
+
+                    <Text
+                      style={[
+                        styles.descricaoAjuda,
+                        { color: isDark ? '#A2B3A7' : '#8C7A6B' },
+                      ]}
+                    >
+                      {item.descricao}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.botaoFecharAjuda}
+              onPress={() => setMostrarAjuda(false)}
+            >
+              <Text style={styles.textoFecharAjuda}>Entendi</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Modal de adicionar/editar produto */}
       <ModalAdicionarEditarItem
@@ -1707,6 +1871,98 @@ const styles = StyleSheet.create({
   textoBotaoExportarPdf: {
     color: '#FAF6F0',
     fontSize: 13,
+    fontWeight: 'bold',
+  },
+  headerAcoes: {
+    alignItems: 'flex-end',
+    gap: 8,
+  },
+
+  botaoAjuda: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  overlayAjuda: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+
+  modalAjuda: {
+    maxHeight: '85%',
+    borderRadius: 20,
+    padding: 20,
+  },
+
+  headerAjuda: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 18,
+  },
+
+  tituloAjudaArea: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+
+  tituloAjuda: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+
+  conteudoAjuda: {
+    flexGrow: 0,
+  },
+
+  itemAjuda: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginBottom: 18,
+  },
+
+  iconeAjuda: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  textoAjudaArea: {
+    flex: 1,
+  },
+
+  subtituloAjuda: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+
+  descricaoAjuda: {
+    fontSize: 12,
+    lineHeight: 18,
+  },
+
+  botaoFecharAjuda: {
+    backgroundColor: '#2E4A2E',
+    borderRadius: 13,
+    paddingVertical: 13,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+
+  textoFecharAjuda: {
+    color: '#FAF6F0',
+    fontSize: 14,
     fontWeight: 'bold',
   },
 });

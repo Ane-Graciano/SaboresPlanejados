@@ -37,6 +37,7 @@ type ReadingModeScreenProps = {
   route: {
     params?: ReadingModeRouteParams;
   };
+  theme?: 'light' | 'dark';
 };
 
 const FONT_SIZES = [
@@ -101,6 +102,7 @@ function normalizarComando(texto: string): string {
 export default function ReadingModeScreen({
   navigation,
   route,
+  theme = 'dark',
 }: ReadingModeScreenProps) {
   const receita = route.params?.receita;
   const { consumirIngredientes } = usePantry();
@@ -166,6 +168,17 @@ export default function ReadingModeScreen({
     () => identificarTempo(step),
     [step]
   );
+
+
+  const isDark = theme === 'dark' || highContrast;
+
+  const textColor = isDark ? '#F0F5F0' : '#2C2016';
+  const mutedColor = isDark ? '#A8C8A8' : '#8A7B70';
+  const cardColor = isDark ? '#1E2E1E' : '#FFFFFF';
+  const backgroundColor = isDark ? '#141E14' : '#FAF8F5';
+  const borderColor = isDark ? '#3A5A3A' : '#E8E2D9';
+  const accentColor = '#2E4A2E';
+
 
   const markDone = () => {
     setDoneSteps((prev) => {
@@ -572,8 +585,10 @@ export default function ReadingModeScreen({
 
   if (!receita || total === 0) {
     return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" />
+      <SafeAreaView
+        style={[styles.container, { backgroundColor }]}
+      >
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
         <View style={styles.emptyContainer}>
           <View style={styles.emptyIcon}>
@@ -602,62 +617,55 @@ export default function ReadingModeScreen({
   }
 
   if (finished) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" />
+    return (<SafeAreaView
+      style={[styles.container, { backgroundColor }]}
+    >
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
-        <View style={styles.finishedContainer}>
-          <View style={styles.trophyContainer}>
-            <Ionicons name="trophy-outline" size={48} color="#6B8C6B" />
-          </View>
-
-          <Text style={styles.finishedLabel}>
-            Bom apetite!
-          </Text>
-
-          <Text style={styles.finishedTitle}>
-            Receita concluída!
-          </Text>
-
-          <Text style={styles.finishedText}>
-            Você concluiu todas as {total} etapas de {receita.titulo}.
-          </Text>
-
-          <View style={styles.finishedBadge}>
-            <Text style={styles.finishedBadgeText}>
-              {doneSteps.size} de {total} etapas marcadas
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={styles.primaryFinishedButton}
-            onPress={() => navigation.goBack?.()}
-          >
-            <Text style={styles.primaryFinishedButtonText}>
-              Ver receita completa
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.secondaryFinishedButton}
-            onPress={restart}
-          >
-            <Text style={styles.secondaryFinishedButtonText}>
-              Refazer do início
-            </Text>
-          </TouchableOpacity>
+      <View style={styles.finishedContainer}>
+        <View style={styles.trophyContainer}>
+          <Ionicons name="trophy-outline" size={48} color="#6B8C6B" />
         </View>
-      </SafeAreaView>
+
+        <Text style={styles.finishedLabel}>
+          Bom apetite!
+        </Text>
+
+        <Text style={styles.finishedTitle}>
+          Receita concluída!
+        </Text>
+
+        <Text style={styles.finishedText}>
+          Você concluiu todas as {total} etapas de {receita.titulo}.
+        </Text>
+
+        <View style={styles.finishedBadge}>
+          <Text style={styles.finishedBadgeText}>
+            {doneSteps.size} de {total} etapas marcadas
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          style={styles.primaryFinishedButton}
+          onPress={() => navigation.goBack?.()}
+        >
+          <Text style={styles.primaryFinishedButtonText}>
+            Ver receita completa
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.secondaryFinishedButton}
+          onPress={restart}
+        >
+          <Text style={styles.secondaryFinishedButtonText}>
+            Refazer do início
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
     );
   }
-
-  const textColor = highContrast ? '#F0F5F0' : '#2C2016';
-  const mutedColor = highContrast ? '#A8C8A8' : '#8A7B70';
-  const cardColor = highContrast ? '#1E2E1E' : '#FFFFFF';
-  const backgroundColor = highContrast ? '#141E14' : '#FAF8F5';
-  const borderColor = highContrast ? '#3A5A3A' : '#E8E2D9';
-  const accentColor = '#2E4A2E';
-
   return (
     <SafeAreaView
       style={[
@@ -666,7 +674,7 @@ export default function ReadingModeScreen({
       ]}
     >
       <StatusBar
-        barStyle={highContrast ? 'light-content' : 'dark-content'}
+        barStyle={isDark ? 'light-content' : 'dark-content'}
       />
 
       {/* Cabeçalho */}
@@ -941,7 +949,7 @@ export default function ReadingModeScreen({
               styles.doneButton,
               {
                 backgroundColor: isDone
-                  ? highContrast
+                  ? isDark
                     ? '#2A4A2A'
                     : '#EBF2EB'
                   : 'transparent',
@@ -970,7 +978,7 @@ export default function ReadingModeScreen({
                 styles.doneButtonText,
                 {
                   color: isDone
-                    ? highContrast
+                    ? isDark
                       ? '#F0F5F0'
                       : '#2E4A2E'
                     : mutedColor,
@@ -1231,7 +1239,7 @@ export default function ReadingModeScreen({
             style={[
               styles.settingsSheet,
               {
-                backgroundColor: highContrast ? '#1C2C1C' : '#FAF8F5',
+                backgroundColor: isDark ? '#1C2C1C' : '#FAF8F5',
               },
             ]}
           >
@@ -1440,7 +1448,7 @@ export default function ReadingModeScreen({
       <UnitConverterModal
         visible={showUnitConverter}
         onClose={() => setShowUnitConverter(false)}
-        highContrast={highContrast}
+        highContrast={isDark}
       />
     </SafeAreaView>
   );
