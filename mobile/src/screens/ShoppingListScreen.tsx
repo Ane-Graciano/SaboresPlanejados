@@ -10,6 +10,8 @@ import {
   TextInput,
   Image,
   Alert,
+  Share,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
@@ -21,6 +23,7 @@ import {
 } from '../types/shopping';
 import { ModalAdicionarEditarItem } from '../components/ModalAdicionarEditarItem';
 import { ModalSelecionarEstabelecimento } from '../components/ModalSelecionarEstabelecimento';
+import { gerarECompartilharPdf } from '../services/pdfService';
 
 type ThemeType = 'light' | 'dark';
 
@@ -84,6 +87,7 @@ export default function ShoppingListScreen({
   const [modalEstabelecimento, setModalEstabelecimento] = useState(false);
   const [nomeEstabelecimento, setNomeEstabelecimento] = useState('');
   const [concluidosExpandidos, setConcluidosExpandidos] = useState(false);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
 
   const total = itens.length;
   const comprados = itens.filter((item) => item.comprado);
@@ -127,6 +131,272 @@ export default function ShoppingListScreen({
     gerarDoPlanejamentoSemanal(plano, lojaId);
     setModalSelecionarEstabelecimento(false);
   };
+
+  const handleCompartilharLista = async () => {
+    if (itens.length === 0) {
+      Alert.alert(
+        'Lista vazia',
+        'Adicione itens à lista antes de compartilhá-la.'
+      );
+      return;
+    }
+
+    const estabelecimento = estabelecimentos.find(
+      (item) => item.id === estabelecimentoSelecionadoId
+    );
+
+    const nomeEstabelecimento = estabelecimento?.nome || 'Lista de compras';
+
+    const secoes = CATEGORIAS.map((categoria) => {
+      const itensCategoria = itens.filter(
+        (item) => item.categoria === categoria
+      );
+
+      if (itensCategoria.length === 0) return '';
+
+      const config = CONFIG_CATEGORIAS[categoria];
+
+      const linhas = itensCategoria.map((item) => {
+        const status = item.comprado ? '✓ Comprado' : '○ Pendente';
+        const quantidade = [item.quantidade, item.unidade]
+          .filter(Boolean)
+          .join(' ');
+
+        return `  ${item.comprado ? '☑' : '☐'} ${item.nome}${quantidade ? ` — ${quantidade}` : ''
+          }\n     ${status}`;
+      });
+
+      return `${config.emoji} ${categoria.toUpperCase()}\n${linhas.join('\n')}`;
+    }).filter(Boolean);
+
+    const mensagem = [
+      '🛒 MINHA LISTA DE COMPRAS',
+      nomeEstabelecimento,
+      '',
+      `Total: ${total} ${total === 1 ? 'item' : 'itens'}`,
+      `Comprados: ${quantidadeComprados}`,
+      `Pendentes: ${quantidadePendentes}`,
+      '',
+      ...secoes,
+      '',
+      'Compartilhado pelo Sabores Planejados',
+    ].join('\n');
+
+    try {
+      await Share.share({
+        title: `Lista de compras - ${nomeEstabelecimento}`,
+        message: mensagem,
+      });
+    } catch {
+      Alert.alert(
+        'Erro ao compartilhar',
+        'Não foi possível compartilhar a lista de compras.'
+      );
+    }
+  };
+
+
+  const handleExportarListaPdf = async () => {
+    if (gerandoPdf) return;
+
+    if (!itens || itens.length === 0) {
+      Alert.alert(
+        'Lista vazia',
+        'Adicione itens à lista de compras antes de exportar o PDF.',
+      );
+      return;
+    }
+
+    try {
+      setGerandoPdf(true);
+
+      const escaparHtml = (valor: unknown) =>
+        String(valor ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+
+      const estabelecimento = estabelecimentos.find(
+        (loja) => loja.id === estabelecimentoSelecionadoId,
+      );
+
+      const categorias = new Map<string, typeof itens>();
+
+      itens.forEach((item) => {
+        const categoria = item.categoria || 'Outros';
+        const grupo = categorias.get(categoria) || [];
+
+        grupo.push(item);
+        categorias.set(categoria, grupo);
+      });
+
+      const secoesCategorias = Array.from(categorias.entries())
+        .sort(([a], [b]) => a.localeCompare(b, 'pt-BR'))
+        .map(([categoria, itensCategoria]) => {
+          const itensHtml = itensCategoria
+            .map((item) => `
+            <div class="item">
+              <div class="nome">${escaparHtml(item.nome)}</div>
+              <div class="detalhe">
+                Quantidade: ${escaparHtml(item.quantidade)}
+                ${escaparHtml(item.unidade)}
+              </div>
+              <div class="status ${item.comprado ? 'comprado' : 'pendente'}">
+                ${item.comprado ? 'Comprado' : 'Pendente'}
+              </div>
+            </div>
+          `)
+            .join('');
+
+          return `
+          <section class="categoria">
+            <h2>${escaparHtml(categoria)}</h2>
+            ${itensHtml}
+          </section>
+        `;
+        })
+        .join('');
+
+      const dataGeracao = new Date().toLocaleDateString('pt-BR');
+
+      const html = `
+      <!DOCTYPE html>
+      <html lang="pt-BR">
+        <head>
+          <meta charset="UTF-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          <style>
+            * { box-sizing: border-box; }
+
+            body {
+              font-family: Arial, sans-serif;
+              color: #2C2016;
+              padding: 28px;
+              background: #FFFFFF;
+            }
+
+            header {
+              text-align: center;
+              border-bottom: 3px solid #6C8E63;
+              padding-bottom: 18px;
+              margin-bottom: 24px;
+            }
+
+            h1 {
+              color: #2E4A2E;
+              font-size: 25px;
+              margin: 0 0 8px;
+            }
+
+            .subtitulo {
+              color: #8C7A6B;
+              font-size: 12px;
+            }
+
+            .categoria {
+              margin-bottom: 22px;
+              page-break-inside: avoid;
+            }
+
+            h2 {
+              background: #E8F0E5;
+              color: #2E4A2E;
+              padding: 10px 12px;
+              border-radius: 6px;
+              font-size: 17px;
+              margin-bottom: 10px;
+            }
+
+            .item {
+              border: 1px solid #DDD4C8;
+              border-radius: 7px;
+              padding: 11px;
+              margin-bottom: 8px;
+            }
+
+            .nome {
+              font-size: 14px;
+              font-weight: bold;
+            }
+
+            .detalhe {
+              color: #8C7A6B;
+              font-size: 11px;
+              margin-top: 5px;
+            }
+
+            .status {
+              font-size: 10px;
+              font-weight: bold;
+              margin-top: 5px;
+            }
+
+            .comprado { color: #2E6A45; }
+            .pendente { color: #B7791F; }
+
+            footer {
+              border-top: 1px solid #DDD4C8;
+              padding-top: 12px;
+              margin-top: 28px;
+              text-align: center;
+              color: #8C7A6B;
+              font-size: 10px;
+            }
+          </style>
+        </head>
+
+        <body>
+          <header>
+            <h1>Minha lista de compras</h1>
+            <div class="subtitulo">
+              ${escaparHtml(estabelecimento?.nome || 'Meu mercado')}
+              · Sabores Planejados
+              · Gerado em ${escaparHtml(dataGeracao)}
+            </div>
+          </header>
+
+          ${secoesCategorias}
+
+          <footer>
+            Lista gerada pelo aplicativo Sabores Planejados.
+          </footer>
+        </body>
+      </html>
+    `;
+
+      const dataArquivo = new Date();
+
+      const dataFormatada = [
+        String(dataArquivo.getDate()).padStart(2, '0'),
+        String(dataArquivo.getMonth() + 1).padStart(2, '0'),
+        dataArquivo.getFullYear(),
+      ].join('-');
+
+      const nomeEstabelecimento = estabelecimento?.nome || 'Meu_Mercado';
+
+      const nomeArquivo = `Lista_de_Compras_${nomeEstabelecimento}_${dataFormatada}`;
+
+      await gerarECompartilharPdf(
+        html,
+        'Compartilhar lista de compras',
+        nomeArquivo,
+      );
+    } catch (error) {
+      console.error('Erro ao exportar lista de compras em PDF:', error);
+
+      Alert.alert(
+        'Erro ao gerar PDF',
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível gerar o PDF da lista de compras.',
+      );
+    } finally {
+      setGerandoPdf(false);
+    }
+  };
+
 
   const handleAdicionarEstabelecimento = () => {
     const nome = nomeEstabelecimento.trim();
@@ -481,6 +751,50 @@ export default function ShoppingListScreen({
           </Text>
         </TouchableOpacity>
       </View>
+
+      <TouchableOpacity
+        style={[
+          styles.botaoCompartilhar,
+          {
+            backgroundColor: isDark ? '#1F3427' : '#EEF5EE',
+            borderColor: isDark ? '#2D4536' : '#C8DFCA',
+          },
+        ]}
+        onPress={handleCompartilharLista}
+      >
+        <Feather
+          name="share-2"
+          size={16}
+          color={isDark ? '#FAF6F0' : '#2E4A2E'}
+        />
+        <Text
+          style={[
+            styles.textoBotaoCompartilhar,
+            { color: isDark ? '#FAF6F0' : '#2E4A2E' },
+          ]}
+        >
+          Compartilhar lista
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[
+          styles.botaoExportarPdf,
+          { opacity: gerandoPdf ? 0.6 : 1 },
+        ]}
+        onPress={handleExportarListaPdf}
+        disabled={gerandoPdf}
+      >
+        {gerandoPdf ? (
+          <ActivityIndicator size="small" color="#FFFFFF" />
+        ) : (
+          <Feather name="file-text" size={18} color="#FFFFFF" />
+        )}
+
+        <Text style={styles.textoBotaoExportarPdf}>
+          {gerandoPdf ? 'Gerando PDF...' : 'Exportar lista em PDF'}
+        </Text>
+      </TouchableOpacity>
 
       {!estaVazio && (
         <View
@@ -1364,4 +1678,36 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
   },
+  botaoCompartilhar: {
+    marginHorizontal: 22,
+    marginTop: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1.3,
+    borderRadius: 14,
+    paddingVertical: 11,
+  },
+  textoBotaoCompartilhar: {
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  botaoExportarPdf: {
+    marginHorizontal: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: '#2E4A2E',
+    borderRadius: 14,
+    paddingVertical: 11,
+    marginTop: 9,
+  },
+  textoBotaoExportarPdf: {
+    color: '#FAF6F0',
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
 });
+

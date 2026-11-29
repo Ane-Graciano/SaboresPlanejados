@@ -11,6 +11,7 @@ import {
   Alert,
   Modal,
   TextInput,
+  Share,
 } from 'react-native';
 import {
   SafeAreaView,
@@ -51,6 +52,7 @@ import { RecipeVideoPlayer } from '../components/RecipeVideoPlayer';
 import { RecipeNutritionCard } from '../components/RecipeNutritionCard';
 import { addHistoryItem } from '../services/firestoreSync';
 import { auth } from '../services/firebaseConfig';
+import { calcularQuantidadeIngrediente } from '../utils/ingredienteUtils';
 
 type DetalhesRouteParams = {
   receita?: Receita;
@@ -303,6 +305,71 @@ export default function DetalhesScreen({
       setIsFavorito(atualizado);
     } catch (err) {
       console.error('Erro ao alterar favorito:', err);
+    }
+  };
+
+  const handleCompartilharReceita = async (): Promise<void> => {
+    if (!receita) return;
+
+    try {
+      const ingredientes = receita.ingredientes?.length
+        ? receita.ingredientes
+          .map((ingrediente) => {
+            const quantidade = calcularQuantidadeIngrediente(
+              ingrediente.qtd,
+              porcoesOriginais,
+              porcoes,
+            );
+
+            const unidade = ingrediente.unidade || '';
+
+            const medida = [quantidade, unidade]
+              .filter(Boolean)
+              .join(' ');
+
+            return `• ${ingrediente.nome}${medida ? ` — ${medida}` : ''}`;
+          })
+          .join('\n')
+        : 'Não informado';
+
+      const passos = receita.passos?.length
+        ? receita.passos
+          .map((passo, index) => `${index + 1}. ${passo}`)
+          .join('\n\n')
+        : 'Não informado';
+
+      const mensagem = [
+        `🍽️ ${receita.titulo}`,
+        '',
+        receita.descricao || '',
+        '',
+        '📋 INFORMAÇÕES',
+        `⏱️ Tempo: ${receita.tempo || 'Não informado'}`,
+        `👥 Porções: ${porcoes}`,
+        `⭐ Dificuldade: ${receita.dificuldade || 'Não informada'}`,
+        '',
+        '🥕 INGREDIENTES',
+        ingredientes,
+        '',
+        '👩‍🍳 MODO DE PREPARO',
+        passos,
+        '',
+        'Compartilhado pelo Sabores Planejados ❤️',
+      ]
+        .filter((linha) => linha !== null && linha !== undefined)
+        .join('\n');
+
+      await Share.share({
+        title: receita.titulo,
+        message: mensagem,
+      });
+    } catch (error) {
+      console.error('Erro ao compartilhar receita:', error);
+
+      Alert.alert(
+        'Não foi possível compartilhar',
+        'Ocorreu um erro ao preparar o compartilhamento da receita.',
+      );
     }
   };
 
@@ -760,6 +827,33 @@ export default function DetalhesScreen({
               {receita.descricao}
             </Text>
           )}
+
+          <TouchableOpacity
+            style={[
+              styles.compartilharButton,
+              {
+                backgroundColor: cores.superficie,
+                borderColor: cores.borda,
+              },
+            ]}
+            activeOpacity={0.8}
+            onPress={handleCompartilharReceita}
+          >
+            <Ionicons
+              name="share-social-outline"
+              size={19}
+              color={cores.destaque}
+            />
+
+            <Text
+              style={[
+                styles.compartilharButtonText,
+                { color: cores.destaque },
+              ]}
+            >
+              Compartilhar receita
+            </Text>
+          </TouchableOpacity>
 
           <TouchableOpacity
             style={[
@@ -1761,6 +1855,21 @@ const styles = StyleSheet.create({
 
   lembreteCancelarButtonText: {
     color: '#C46B3E',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  compartilharButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingVertical: 12,
+    marginTop: 16,
+  },
+
+  compartilharButtonText: {
     fontSize: 14,
     fontWeight: '700',
   },

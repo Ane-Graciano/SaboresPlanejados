@@ -247,7 +247,7 @@ function consolidarIngredientes(
         categoria: categoriaFinal,
         comprado: false,
         lojaId,
-        imagemUri: novo.imagemUri,
+        ...(novo.imagemUri ? { imagemUri: novo.imagemUri } : {}),
       });
     }
   });
